@@ -1,6 +1,7 @@
 ---
 import { render } from 'astro:content';
 import Gallery from '../../components/Gallery.astro';
+import Icon from '../../components/Icon.astro';
 import LiveRepo from '../../components/LiveRepo.astro';
 import Stars from '../../components/Stars.astro';
 import { getPortfolio, projectPaths, type Project } from '../../lib/content';
@@ -44,30 +45,49 @@ const schema = [
   {schema}
 >
   <section class="section">
-    {view.images.length > 0 && <Gallery title={view.title} images={view.images} />}
+    <div class="flow">
+      {view.images.length > 0 && <Gallery title={view.title} images={view.images} />}
+      {
+        (view.live || view.repoData) && (
+          <div class="pill-row">
+            {view.live && <a class="pill on-dark" href={view.live}>Visit the site <Icon name="arrow-up-right" /></a>}
+            {view.repoData && <a class="pill on-dark" href={view.repoData.url}>View the source <Icon name="arrow-up-right" /></a>}
+          </div>
+        )
+      }
+    </div>
     <dl class="meta rail">
-      <dt>Type</dt>
-      <dd>{view.platform}, {view.year}</dd>
-      <dt>Built with</dt>
-      <dd>{view.stack.join(', ')}</dd>
+      <div>
+        <dt>Type</dt>
+        <dd>{view.platform}, {view.year}</dd>
+      </div>
       {
         view.repoData && (
           <>
-            <dt>Source</dt>
-            <dd><a href={view.repoData.url}>{view.repoData.fullName}</a></dd>
-            <dt>On GitHub now</dt>
-            <dd><LiveRepo repo={view.repoData} /></dd>
+            <div>
+              <dt>Source</dt>
+              <dd><a href={view.repoData.url}>{view.repoData.fullName}</a></dd>
+            </div>
+            <div>
+              <dt>On GitHub now</dt>
+              <dd><LiveRepo repo={view.repoData} /></dd>
+            </div>
           </>
         )
       }
       {
         view.live && (
-          <>
+          <div>
             <dt>Live</dt>
-            <dd><a href={view.live}>{new URL(view.live).host}</a></dd>
-          </>
+            {/* Lets a long host wrap at its dots rather than mid-word. */}
+            <dd><a href={view.live}>{new URL(view.live).host.split('.').flatMap((part, i) => (i ? [<wbr />, `.${part}`] : [part]))}</a></dd>
+          </div>
         )
       }
+      <div class="wide">
+        <dt>Built with</dt>
+        <dd>{view.stack.join(', ')}</dd>
+      </div>
     </dl>
     <div class="flow">
       <div class="prose"><Content /></div>

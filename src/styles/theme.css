@@ -163,6 +163,12 @@
   --underline: color-mix(in srgb, var(--fg) 40%, transparent);
   --cream: var(--fg);
   --cream-hover: color-mix(in oklab, var(--fg) 60%, white);
+  /* Colours that stay put through the day: the stars, the clock's sun, and the shade behind raised
+     things and open dialogs. */
+  --star: oklch(0.883 0.034 269.3);
+  --sun: oklch(0.819 0.150 80.8);
+  --shadow: oklch(0 0 0 / 0.6);
+  --backdrop: oklch(0 0 0 / 0.72);
   --sky-sweep: linear-gradient(100deg, var(--sky-3) 0%, var(--sky-4) 38%, var(--sky-6) 74%, var(--sky-7) 100%);
   --sky-fade: linear-gradient(90deg, var(--fade-1) 0%, var(--fade-2) 45%, var(--fade-3) 100%);
   --gutter: clamp(16px, 2.8vw, 40px);
@@ -730,8 +736,8 @@ img {
   inset-inline-start: 16px;
   z-index: 5;
   padding: 8px 12px;
-  background: #000;
-  color: #fff;
+  background: var(--cream);
+  color: var(--on-heat);
 }
 
 .skip:focus {
@@ -801,7 +807,7 @@ img {
   inline-size: var(--s);
   block-size: var(--s);
   border-radius: 50%;
-  background: #cfd8f0;
+  background: var(--star);
   opacity: var(--low);
   animation: twinkle var(--t) ease-in-out var(--d) infinite alternate;
 }
@@ -892,7 +898,6 @@ img {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-block-start: 16px;
   padding: 8px 8px 8px 16px;
   background: var(--cream);
   color: var(--on-heat);
@@ -909,11 +914,6 @@ img {
   gap: var(--space-3);
   margin-block-start: var(--space-4);
   color: var(--on-heat);
-}
-
-/* The row spaces its pills, so they don't bring their own margin as well. */
-.pill-row .pill {
-  margin: 0;
 }
 
 a.pill {
@@ -1435,7 +1435,7 @@ a.row:has(.row-thumb) {
   border-radius: 8px;
   box-shadow:
     0 0 0 1px var(--line),
-    0 12px 32px #00000099;
+    0 12px 32px var(--shadow);
   transition: translate 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1500,7 +1500,7 @@ html:has(.gallery-modal[open]) {
 }
 
 .gallery-modal::backdrop {
-  background: #000000b8;
+  background: var(--backdrop);
   opacity: 0;
   transition:
     opacity 0.25s ease,
@@ -1669,22 +1669,57 @@ html:has(.gallery-modal[open]) {
   border-block-start: 1px solid var(--line);
 }
 
-.skill-name {
+/* Skills: each group's name beside what's in it, held to the same line length as the text above. */
+.skills {
+  container-type: inline-size;
+  max-inline-size: 62ch;
+  font-size: var(--text-body);
+}
+
+.skills > div {
+  display: grid;
+  grid-template-columns: 9em minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  padding-block: 12px;
+  border-block-start: 1px solid var(--line);
+}
+
+.skills dt {
   font-weight: 500;
 }
 
-.skill-items {
+.skills dd {
   color: var(--soft);
 }
 
+@container (max-width: 459px) {
+  .skills > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A page's details, one pair to each div. */
 .meta dt {
-  margin-block-start: 16px;
   font-size: var(--text-meta);
   color: var(--soft);
 }
 
-.meta dt:first-child {
-  margin-block-start: 0;
+.meta.rail {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Stacked on a phone, the details take two columns, so they don't push the write-up a screen down.
+   Long values take the whole width. */
+@media (max-width: 859px) {
+  .meta.rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-4);
+  }
+
+  .meta.rail > .wide {
+    grid-column: 1 / -1;
+  }
 }
 
 .meta dd {
@@ -1762,7 +1797,6 @@ html:has(.gallery-modal[open]) {
 }
 
 .pill.on-dark {
-  margin-block-start: 24px;
   padding: 8px 12px 8px 16px;
   transition: background-color 0.15s ease;
 }
@@ -1771,17 +1805,28 @@ html:has(.gallery-modal[open]) {
   background: var(--cream-hover);
 }
 
+/* Two across, or three once there's room, so the details never leave one on a row of its own. */
 .credential-meta {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3) var(--space-4);
   margin-block-start: var(--space-5);
   padding-block-start: var(--space-4);
   border-block-start: 1px solid var(--line);
 }
 
-.credential-meta dt {
-  margin-block-start: 0;
+.credential-meta > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+@container (min-width: 560px) {
+  .credential-meta {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .credential-meta > :last-child:nth-child(odd) {
+    grid-column: auto;
+  }
 }
 
 /* Closing band */
@@ -1876,6 +1921,7 @@ html:has(.gallery-modal[open]) {
 /* Needs JavaScript, so it stays hidden without it. The email link above always works. */
 .pill.copy-email {
   display: none;
+  margin-block-start: var(--space-4);
   border: 0;
   font-family: inherit;
   cursor: pointer;
@@ -2013,7 +2059,7 @@ html:has(.gallery-modal[open]) {
 
 .clock-mood svg {
   display: block;
-  color: #f5b83d;
+  color: var(--sun);
   animation: sun-turn 16s linear infinite;
 }
 

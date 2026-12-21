@@ -22,12 +22,18 @@ const earlier = experience.filter((job) => job.kind === 'earlier');
       <p class="lede">{lead.summary}</p>
     </div>
     <dl class="meta rail">
-      <dt>Dates</dt>
-      <dd>{formatRange(lead.start, lead.end)}, {tenure(lead.start, lead.end)}</dd>
-      <dt>Where</dt>
-      <dd>{lead.location}</dd>
-      <dt>Team</dt>
-      <dd>{lead.context}</dd>
+      <div class="wide">
+        <dt>Dates</dt>
+        <dd>{formatRange(lead.start, lead.end)}, {tenure(lead.start, lead.end)}</dd>
+      </div>
+      <div>
+        <dt>Where</dt>
+        <dd>{lead.location}</dd>
+      </div>
+      <div>
+        <dt>Team</dt>
+        <dd>{lead.context}</dd>
+      </div>
     </dl>
     <div class="flow">
       <ul class="lines body-text">

@@ -1,5 +1,6 @@
 ---
 import Gallery from '../../components/Gallery.astro';
+import Icon from '../../components/Icon.astro';
 import Stars from '../../components/Stars.astro';
 import { clientPaths, getPortfolio, referralUrl } from '../../lib/content';
 import { breadcrumbSchema, personRef } from '../../lib/seo';
@@ -41,16 +42,29 @@ const schema = [
   {schema}
 >
   <section class="section">
-    {client.images.length > 0 && <Gallery title={client.name} images={client.images} />}
+    <div class="flow">
+      {client.images.length > 0 && <Gallery title={client.name} images={client.images} />}
+      <div class="pill-row">
+        <a class="pill on-dark" href={referralUrl(client.url)}>Visit the site <Icon name="arrow-up-right" /></a>
+      </div>
+    </div>
     <dl class="meta rail">
-      <dt>Sector</dt>
-      <dd>{client.sector}</dd>
-      <dt>Work</dt>
-      <dd>Frontend and backend, at <a href={agency.url}>{agency.company}</a></dd>
-      <dt>Built with</dt>
-      <dd>{stack.join(', ')}</dd>
-      <dt>Live</dt>
-      <dd><a href={referralUrl(client.url)}>{client.domain}</a></dd>
+      <div>
+        <dt>Sector</dt>
+        <dd>{client.sector}</dd>
+      </div>
+      <div>
+        <dt>Work</dt>
+        <dd>Frontend and backend, at <a href={agency.url}>{agency.company}</a></dd>
+      </div>
+      <div class="wide">
+        <dt>Live</dt>
+        <dd><a href={referralUrl(client.url)}>{client.domain}</a></dd>
+      </div>
+      <div class="wide">
+        <dt>Built with</dt>
+        <dd>{stack.join(', ')}</dd>
+      </div>
     </dl>
     <div class="flow">
       <h2 class="subheading">The site</h2>
