@@ -40,17 +40,7 @@ const schema = [
   blurb={client.tagline}
   {schema}
 >
-  <section class="section two">
-    <dl class="meta">
-      <dt>Sector</dt>
-      <dd>{client.sector}</dd>
-      <dt>Work</dt>
-      <dd>Frontend and backend, at <a href={agency.url}>{agency.company}</a></dd>
-      <dt>Built with</dt>
-      <dd>{stack.join(', ')}</dd>
-      <dt>Live</dt>
-      <dd><a href={referralUrl(client.url)}>{client.domain}</a></dd>
-    </dl>
+  <section class="section">
     <div>
       <p class="statement" style="font-size:clamp(1.5rem,2.8vw,2.75rem);max-inline-size:32ch">{client.tagline}</p>
       {
@@ -60,7 +50,19 @@ const schema = [
           </div>
         )
       }
-      <h2 class="eyebrow" style="margin-block-start:48px">The site</h2>
+    </div>
+    <dl class="meta rail">
+      <dt>Sector</dt>
+      <dd>{client.sector}</dd>
+      <dt>Work</dt>
+      <dd>Frontend and backend, at <a href={agency.url}>{agency.company}</a></dd>
+      <dt>Built with</dt>
+      <dd>{stack.join(', ')}</dd>
+      <dt>Live</dt>
+      <dd><a href={referralUrl(client.url)}>{client.domain}</a></dd>
+    </dl>
+    <div style="margin-block-start:48px">
+      <h2 class="eyebrow">The site</h2>
       <div class="prose">
         {client.about.map((paragraph) => <p>{paragraph}</p>)}
       </div>

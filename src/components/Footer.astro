@@ -25,7 +25,7 @@ const year = new Date().getFullYear();
           <ul class="foot-links">
             <li>
               <a href={`mailto:${profile.email}`}>
-                <Icon name="mail" size={20} />
+                <Logo name="mail" />
                 <span>{profile.email}</span>
                 <Icon name="arrow-up-right" size={20} class="foot-arrow" />
               </a>
@@ -58,7 +58,10 @@ const year = new Date().getFullYear();
 <style>
   .foot {
     margin-block-start: clamp(56px, 8vw, 112px);
-    padding-inline: var(--gutter);
+    padding-inline: var(--inset);
+    /* The card's drawing surface is wider than the card, for its glow. On a phone that runs past the
+       screen, and a page wider than the screen pushes the fixed menu pill off its edge. */
+    overflow-x: clip;
     font-size: 14px;
     color: var(--soft);
   }

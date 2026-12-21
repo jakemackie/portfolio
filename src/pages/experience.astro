@@ -14,8 +14,12 @@ const others = experience.filter((job) => job.kind !== 'engineering');
   heading="Experience"
   blurb="Two years on a WordPress team, plus placements and shop-floor work."
 >
-  <section class="section two">
-    <dl class="meta">
+  <section class="section">
+    <div>
+      <h2 class="big-row-title"><a class="title-link" href={lead.url}>{lead.company}<Icon name="arrow-up-right" /></a></h2>
+      <p style="margin-block-start:8px;color:var(--soft)">{lead.role}</p>
+    </div>
+    <dl class="meta rail">
       <dt>Dates</dt>
       <dd>{formatRange(lead.start, lead.end)}, {tenure(lead.start, lead.end)}</dd>
       <dt>Where</dt>
@@ -23,9 +27,7 @@ const others = experience.filter((job) => job.kind !== 'engineering');
       <dt>Team</dt>
       <dd>{lead.context}</dd>
     </dl>
-    <div>
-      <h2 class="big-row-title"><a class="title-link" href={lead.url}>{lead.company}<Icon name="arrow-up-right" /></a></h2>
-      <p style="margin-block:8px 24px;color:var(--soft)">{lead.role}</p>
+    <div style="margin-block-start:24px">
       <p class="statement" style="font-size:clamp(1.5rem,2.8vw,2.75rem);max-inline-size:32ch">{lead.summary}</p>
       <ul class="lines body-text" style="margin-block-start:32px">
         {lead.highlights.map((point) => <li>{point}</li>)}

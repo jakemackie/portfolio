@@ -166,7 +166,17 @@
   --sky-sweep: linear-gradient(100deg, var(--sky-3) 0%, var(--sky-4) 38%, var(--sky-6) 74%, var(--sky-7) 100%);
   --sky-fade: linear-gradient(90deg, var(--fade-1) 0%, var(--fade-2) 45%, var(--fade-3) 100%);
   --gutter: clamp(16px, 2.8vw, 40px);
-  --vt-origin: calc(100% - 80px) 36px;
+  /* The widest the content gets. Backgrounds still run edge to edge; only what sits on them stops here. */
+  --content-max: 1440px;
+  /* Side padding that holds content to --content-max, and never less than the gutter. The 100% is
+     whatever the property using it measures against: the page for padding, the viewport for fixed things. */
+  --inset: max(var(--gutter), calc((100% - var(--content-max)) / 2));
+  /* The giant headings sit closer to the edge than the gutter, as their glyphs carry their own side space. */
+  --optical: clamp(8px, 1.2vw, 16px);
+  --giant-inset: max(var(--optical), calc((100% - var(--content-max)) / 2 - var(--gutter) + var(--optical)));
+  /* Where fixed controls end, so labels stuck to the top of the screen stay clear of them. */
+  --controls-clear: 88px;
+  --vt-origin: calc(100% - var(--inset) - 40px) 36px;
   color-scheme: dark;
   animation-name: sky-gradient, sky-words, sky-surfaces, sky-stars;
   animation-duration: 86400s;
@@ -808,9 +818,16 @@ img {
   align-items: center;
   justify-content: space-between;
   gap: 8px 24px;
-  padding: 20px var(--gutter);
+  padding: 20px var(--inset);
   font-size: 14px;
   font-weight: 500;
+}
+
+/* Padding grows the tap area to 36px and the negative margin keeps the layout where it was. */
+.logo,
+.crumb {
+  padding-block: 8px;
+  margin-block: -8px;
 }
 
 .logo {
@@ -826,9 +843,10 @@ img {
   position: relative;
   z-index: 2;
   align-self: flex-end;
-  max-inline-size: 26rem;
+  /* The limit is for the text, so it adds the side padding back in. */
+  max-inline-size: calc(26rem + 2 * var(--inset));
   margin-block-start: auto;
-  padding: 0 var(--gutter) clamp(16px, 4vh, 40px);
+  padding: 0 var(--inset) clamp(16px, 4vh, 40px);
   font-size: clamp(1rem, 1.3vw, 1.125rem);
   line-height: 1.32;
   font-weight: 500;
@@ -868,8 +886,9 @@ a.pill {
 
 .giant {
   color: var(--sky-title);
-  padding-inline: clamp(8px, 1.2vw, 16px);
-  font-size: 17.6vw;
+  padding-inline: var(--giant-inset);
+  /* Fills the width up to --content-max, then stops growing with the content. */
+  font-size: min(17.6vw, (var(--content-max) + 2 * var(--gutter)) * 0.176);
   font-weight: 500;
   line-height: 0.92;
   letter-spacing: -0.055em;
@@ -917,7 +936,7 @@ a.pill {
 .band-heading {
   color: var(--sky-title);
   margin-block-start: auto;
-  padding-inline: clamp(8px, 1.2vw, 16px);
+  padding-inline: var(--giant-inset);
   font-size: clamp(3.5rem, 14vw, 15rem);
   font-weight: 500;
   line-height: 0.95;
@@ -927,8 +946,8 @@ a.pill {
 
 .band-blurb {
   animation: word-in 1s cubic-bezier(0.16, 1, 0.3, 1) 0.9s both;
-  max-inline-size: 28rem;
-  padding: 0 var(--gutter) clamp(28px, 6vh, 56px);
+  max-inline-size: calc(28rem + 2 * var(--inset));
+  padding: 0 var(--inset) clamp(28px, 6vh, 56px);
   font-size: clamp(1.0625rem, 1.3vw, 1.25rem);
   font-weight: 500;
   line-height: 1.32;
@@ -936,8 +955,44 @@ a.pill {
 }
 
 /* Dark content */
+/* Every section shares one grid. From 860px wide, a rail on the left holds the section's label (or the
+   details of the thing on the page) and everything else sits in the content column, so all content on
+   the site starts on the same line. Below that the two stack, in source order. */
 .section {
-  padding: clamp(56px, 8vw, 112px) var(--gutter) 0;
+  --rail-gap: clamp(24px, 4vw, 64px);
+  display: grid;
+  grid-template-columns: [rail-start content-start] minmax(0, 1fr) [rail-end content-end];
+  align-content: start;
+  padding: clamp(56px, 8vw, 112px) var(--inset) 0;
+}
+
+@media (min-width: 860px) {
+  .section {
+    grid-template-columns: [rail-start] minmax(0, 1fr) [rail-end content-start] minmax(0, 3fr) [content-end];
+    column-gap: var(--rail-gap);
+  }
+
+  .section > * {
+    grid-column: content;
+  }
+
+  /* Spans more rows than any section has, so the rail runs the full height of the section and its label
+     can stay in view while the content scrolls past. Rows are gapless, so the spare ones take no room. */
+  .section > .eyebrow,
+  .section > .rail {
+    grid-column: rail;
+    grid-row: 1 / span 12;
+    align-self: start;
+    position: sticky;
+    inset-block-start: var(--controls-clear);
+  }
+}
+
+/* Stacked, the details sit between what they describe and the rest of it, which brings its own space. */
+@media (max-width: 859px) {
+  .section > .rail {
+    margin-block-start: 32px;
+  }
 }
 
 .eyebrow {
@@ -946,7 +1001,9 @@ a.pill {
   color: var(--soft);
 }
 
+/* Measured against the column the rows sit in, so their titles scale with it rather than the screen. */
 .big-rows {
+  container-type: inline-size;
   border-block-end: 1px solid var(--line);
 }
 
@@ -973,14 +1030,14 @@ a.big-row:hover .big-row-title {
 }
 
 .big-row-title {
-  font-size: clamp(2.25rem, 7.6vw, 8rem);
+  font-size: clamp(2.25rem, 9.5cqi, 8rem);
   font-weight: 500;
   line-height: 0.98;
   letter-spacing: -0.045em;
 }
 
 .big-row-title.sm {
-  font-size: clamp(1.75rem, 4vw, 4rem);
+  font-size: clamp(1.75rem, 5.2cqi, 4rem);
   letter-spacing: -0.035em;
 }
 
@@ -1015,14 +1072,23 @@ a.big-row:hover .big-row-title {
   text-wrap: balance;
 }
 
+/* Two by two until the content column has room for all four in a row (about 200px each beside the
+   rail), so a stat is never left on its own. */
 .stats {
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 32px 24px;
 }
 
+@media (min-width: 1180px) {
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .stat-value {
-  font-size: clamp(2.5rem, 5vw, 5rem);
+  font-size: clamp(2.25rem, 6.4cqi, 5rem);
   font-weight: 500;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -1250,17 +1316,6 @@ html:has(.gallery-modal[open]) {
   }
 }
 
-.two {
-  display: grid;
-  gap: 32px clamp(24px, 4vw, 64px);
-}
-
-@media (min-width: 860px) {
-  .two {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  }
-}
-
 .body-text {
   max-inline-size: 62ch;
   font-size: 18px;
@@ -1340,6 +1395,15 @@ html:has(.gallery-modal[open]) {
   text-underline-offset: 3px;
 }
 
+/* Links that stand alone get a taller tap area, past the 24px minimum, without moving anything. */
+.meta a,
+.link,
+.menu-foot a {
+  display: inline-block;
+  padding-block: 6px;
+  margin-block: -6px;
+}
+
 /* A heading-sized link, where an underline would scale into a thick bar. */
 .title-link {
   transition: color 0.2s;
@@ -1363,21 +1427,18 @@ html:has(.gallery-modal[open]) {
 }
 
 /* Education */
-.credential {
-  display: grid;
-  gap: 32px clamp(24px, 5vw, 80px);
-  align-items: center;
-}
-
-@media (min-width: 860px) {
-  .credential {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  }
-}
-
+/* The badge takes the rail, centred against the text rather than stuck to the top. */
 .badge {
   inline-size: min(100%, 320px);
   justify-self: center;
+}
+
+@media (min-width: 860px) {
+  .section > .badge {
+    position: static;
+    align-self: center;
+    grid-row: 1;
+  }
 }
 
 /* Stacked above the text, where it only needs to introduce it. */
@@ -1385,6 +1446,7 @@ html:has(.gallery-modal[open]) {
   .badge {
     inline-size: 96px;
     justify-self: start;
+    margin-block-end: 32px;
   }
 }
 
@@ -1453,7 +1515,7 @@ html:has(.gallery-modal[open]) {
   display: block;
   overflow: hidden;
   margin-block-start: clamp(56px, 8vw, 112px);
-  padding: clamp(32px, 6vw, 72px) var(--gutter) clamp(16px, 2vw, 24px);
+  padding: clamp(32px, 6vw, 72px) var(--inset) clamp(16px, 2vw, 24px);
   color: var(--on-sky);
   background: var(--sky-sweep);
 }
@@ -1490,9 +1552,14 @@ html:has(.gallery-modal[open]) {
   transform: translate(0.08em, -0.08em) rotate(8deg);
 }
 
+/* Sized against its own column, so the address always fits on one line. */
+.contact-body {
+  container-type: inline-size;
+}
+
 .contact-big {
   display: inline-block;
-  font-size: clamp(1.5rem, 6.4vw, 7rem);
+  font-size: clamp(1.5rem, 8.4cqi, 7rem);
   font-weight: 500;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -1539,13 +1606,30 @@ html:has(.gallery-modal[open]) {
   transform: none;
 }
 
+/* Over the dark content, text fades out before it reaches the clock and menu pills instead of sliding
+   under them. Over the coloured bands it stays out of the way, as the pills already stand out there. */
+.scrim {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  block-size: var(--controls-clear);
+  background: linear-gradient(var(--ground) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+[data-scrim] .scrim {
+  opacity: 1;
+}
+
 /* Menu */
 /* The time in London, beside the menu pill. */
 .clock {
   view-transition-name: clock;
   position: fixed;
   inset-block-start: 14px;
-  inset-inline-end: calc(var(--gutter) + 107px);
+  inset-inline-end: calc(var(--inset) + 107px);
   /* Above the open menu, beside the pill that closes it. */
   z-index: 60;
   display: none;
@@ -1725,7 +1809,7 @@ html:has(.gallery-modal[open]) {
   view-transition-name: burger;
   position: fixed;
   inset-block-start: 14px;
-  inset-inline-end: var(--gutter);
+  inset-inline-end: var(--inset);
   z-index: 60;
   display: inline-flex;
   align-items: center;
@@ -1829,11 +1913,11 @@ html:has(.gallery-modal[open]) {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: clamp(80px, 12vh, 120px) var(--gutter) 24px;
+  padding: clamp(80px, 12vh, 120px) var(--inset) 24px;
   overflow-y: auto;
   color: var(--fg);
   background: var(--ground);
-  clip-path: circle(0 at calc(100% - 80px) 36px);
+  clip-path: circle(0 at calc(100% - var(--inset) - 40px) 36px);
   visibility: hidden;
   transition:
     clip-path 0.8s cubic-bezier(0.76, 0, 0.24, 1),
@@ -1841,7 +1925,7 @@ html:has(.gallery-modal[open]) {
 }
 
 [data-menu] .menu {
-  clip-path: circle(150vmax at calc(100% - 80px) 36px);
+  clip-path: circle(150vmax at calc(100% - var(--inset) - 40px) 36px);
   visibility: visible;
   transition:
     clip-path 0.9s cubic-bezier(0.76, 0, 0.24, 1),

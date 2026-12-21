@@ -161,6 +161,7 @@ const isHome = pagePath(Astro.url.pathname) === '/';
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
+    <div class="scrim" aria-hidden="true"></div>
     <button class="clock" type="button" aria-describedby="clock-tip">
       <span class="clock-mood" aria-hidden="true"><Icon name="sun" stroke={2} /><i>z</i><i>z</i><i>z</i></span>
       <span class="clock-time"></span> <span class="clock-zone"></span>
@@ -255,6 +256,23 @@ const isHome = pagePath(Astro.url.pathname) === '/';
         const onClock = e.target instanceof Node && clock.contains(e.target);
         clock.toggleAttribute('data-open', onClock && !clock.hasAttribute('data-open'));
       });
+
+      // Shows the scrim behind the fixed pills while dark content, not a coloured band, is under them.
+      // The observed strip is the top tenth of the screen, about where the pills sit.
+      if ('IntersectionObserver' in window) {
+        const bands = new Set<Element>();
+        const strip = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) bands.add(entry.target);
+              else bands.delete(entry.target);
+            }
+            document.documentElement.toggleAttribute('data-scrim', bands.size === 0);
+          },
+          { rootMargin: '0px 0px -90% 0px' },
+        );
+        document.querySelectorAll('.band, .closing').forEach((el) => strip.observe(el));
+      }
 
       // Scroll reveals and stat count-ups.
       const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
