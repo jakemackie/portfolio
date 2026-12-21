@@ -1,6 +1,7 @@
 ---
 import { Font } from 'astro:assets';
 import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
 import Stars from '../components/Stars.astro';
 import { getPortfolio, siteNav } from '../lib/content';
@@ -14,7 +15,7 @@ interface Props {
   heading?: string;
   /** One short line under the heading. */
   blurb?: string;
-  /** Skip the email and social links in the footer, for pages that already show them. */
+  /** Skip the contact links in the footer, for pages that already show them. */
   bareFoot?: boolean;
   /** Keep the page out of search results. */
   noindex?: boolean;
@@ -208,20 +209,7 @@ const isHome = pagePath(Astro.url.pathname) === '/';
     <main id="main">
       <slot />
     </main>
-    <footer class="foot">
-      {
-        bareFoot ? (
-          <span>{profile.name}, {profile.location}</span>
-        ) : (
-          <>
-            <a href={`mailto:${profile.email}`}>{profile.email}</a>
-            <ul>
-              {profile.links.map((link) => <li><a href={link.url}>{link.label}</a></li>)}
-            </ul>
-          </>
-        )
-      }
-    </footer>
+    <Footer bare={bareFoot} />
     <script>
       const burger = document.querySelector<HTMLButtonElement>('.burger')!;
       const menu = document.querySelector<HTMLElement>('.menu')!;

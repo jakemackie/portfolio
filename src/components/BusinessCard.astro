@@ -1,0 +1,993 @@
+---
+import { getPortfolio } from '../lib/content';
+
+const { profile } = await getPortfolio();
+const domain = new URL(Astro.site!).host;
+const initials = profile.name
+  .split(' ')
+  .map((part) => part[0])
+  .join('');
+---
+
+<div class="card-stage" data-name={profile.name} data-role={profile.role} data-location={profile.location} data-domain={domain} data-initials={initials}>
+  <div class="card-shadow" aria-hidden="true"></div>
+  <!-- The real card is drawn here. The markup below stays as the text a screen reader reads,
+       and as a flat card wherever WebGL isn't available. -->
+  <canvas class="card-gl" aria-hidden="true"></canvas>
+  <div class="card">
+    <div class="card-face card-front">
+      <div class="card-row">
+        <span>{profile.role}</span>
+        <span class="card-time" aria-hidden="true"></span>
+      </div>
+      <p class="card-name">{profile.name}</p>
+      <div class="card-row">
+        <span>{profile.location}</span>
+        <span>{domain}</span>
+      </div>
+    </div>
+    <div class="card-face card-back" aria-hidden="true">
+      <div class="card-row">
+        <span class="card-status">Open to work</span>
+        <span class="card-mark">{initials}</span>
+      </div>
+      <dl class="card-details">
+        <div><dt>Email</dt><dd>{profile.email}</dd></div>
+        {profile.links.map((link) => <div><dt>{link.label}</dt><dd>{link.handle}</dd></div>)}
+      </dl>
+    </div>
+  </div>
+</div>
+<button class="card-turn" type="button" aria-label="Turn my business card over">Turn it over</button>
+
+<script>
+  // A business card, 85 by 55 mm, drawn as a real object: a rounded slab with a painted edge,
+  // printed faces, and a raised foil name, lit by a small studio of soft lights.
+
+  const stage = document.querySelector<HTMLElement>('.card-stage');
+  const turn = document.querySelector<HTMLButtonElement>('.card-turn');
+
+  // Card size in its own units: 1 is the card's width.
+  const W = 1;
+  const H = 55 / 85;
+  // A thick, duplexed stock, so the painted edge shows as it turns.
+  const T = 1.4 / 85;
+  const RADIUS = 3.2 / 85;
+  // The radius where the faces round over into the edge.
+  const BEVEL = T * 0.32;
+  const CORNER_STEPS = 20;
+  const BEVEL_STEPS = 6;
+  // The canvas is larger than the card, so it has room to turn.
+  const ROOM = 1.34;
+  const FOV = (24 * Math.PI) / 180;
+  // Texture layout works in twentieths of a millimetre.
+  const MM = 20;
+  const PAGE_W = 85 * MM;
+  const PAGE_H = 55 * MM;
+
+  const VS = `
+  attribute vec3 aPos;
+  attribute vec3 aNorm;
+  attribute vec2 aUV;
+  attribute float aPaint;
+  uniform mat4 uMVP;
+  uniform mat4 uModel;
+  varying vec3 vPos;
+  varying vec3 vN;
+  varying vec2 vUV;
+  varying float vPaint;
+  varying float vLocalZ;
+  void main() {
+    vPos = (uModel * vec4(aPos, 1.)).xyz;
+    vN = mat3(uModel) * aNorm;
+    vUV = aUV;
+    vPaint = aPaint;
+    vLocalZ = aPos.z;
+    gl_Position = uMVP * vec4(aPos, 1.);
+  }`;
+
+  const FS = `
+  precision highp float;
+  varying vec3 vPos;
+  varying vec3 vN;
+  varying vec2 vUV;
+  varying float vPaint;
+  varying float vLocalZ;
+  uniform sampler2D uPrint;
+  uniform sampler2D uPrintBack;
+  uniform sampler2D uMask;
+  uniform vec2 uTexel;
+  uniform vec3 uCam;
+  uniform vec3 uAxisU;
+  uniform vec3 uAxisV;
+  // 0 the front, 1 the back, 2 the painted edge.
+  uniform float uSide;
+  uniform vec3 uEdge;
+  uniform vec3 uFoil;
+  uniform vec3 uBounce;
+  uniform float uRough;
+
+  vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3. - 2. * f);
+    return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y);
+  }
+
+  // A rectangular soft light in direction dir, as seen along r.
+  float panel(vec3 r, vec3 dir, vec2 size, float soft) {
+    float d = dot(r, dir);
+    if (d <= 0.) return 0.;
+    vec3 ax = normalize(cross(vec3(0., 1., 0.), dir));
+    vec3 ay = cross(dir, ax);
+    vec2 p = vec2(dot(r, ax), dot(r, ay)) / d;
+    vec2 q = abs(p) - size;
+    float dist = length(max(q, 0.)) + min(max(q.x, q.y), 0.);
+    return 1. - smoothstep(-soft, soft, dist);
+  }
+
+  // The studio: a grey ceiling over a dark floor that picks up the sky's colour, a big key light
+  // above and to the left, a tall strip to the right, a rim light behind, and a faint wide panel
+  // behind the viewer. Rougher surfaces see each light larger and dimmer.
+  vec3 studio(vec3 r, float rough) {
+    float soft = .015 + rough * .6;
+    float dim = 1. / (1. + rough * rough * 14.);
+    vec3 c = mix(vec3(.012), vec3(.16, .16, .175), smoothstep(-.35, 1., r.y));
+    c += uBounce * .18 * smoothstep(.05, -.8, r.y);
+    c += panel(r, normalize(vec3(-.5, .66, .56)), vec2(.75, .32), soft) * 7. * dim * vec3(1., .97, .92);
+    c += panel(r, normalize(vec3(.92, .1, .38)), vec2(.07, 1.1), soft) * 3.5 * dim * vec3(.9, .95, 1.);
+    c += panel(r, normalize(vec3(-.9, .25, -.35)), vec2(.06, .9), soft) * 2.5 * dim;
+    c += panel(r, normalize(vec3(0., .28, 1.)), vec2(1.1, .32), soft * 1.6) * .3 * dim;
+    return c;
+  }
+
+  vec3 shoulder(vec3 c) {
+    vec3 over = max(c - .72, 0.);
+    return min(c, .72) + .28 * (1. - exp(-over / .28));
+  }
+
+  void main() {
+    vec3 N = normalize(vN);
+    if (!gl_FrontFacing) N = -N;
+    vec3 V = normalize(uCam - vPos);
+    vec3 albedo;
+    float foil = 0.;
+
+    if (uSide > 1.5) {
+      // The faces' print wraps over the rounded lip; the side between is painted. Painted edges show
+      // the layers of board as faint lines.
+      vec3 paint = lin(uEdge) * (.92 + .08 * noise(vec2(vUV.x * 900., vLocalZ * 5000.)));
+      vec3 print = lin(vLocalZ > 0. ? texture2D(uPrint, vUV).rgb : texture2D(uPrintBack, vUV).rgb);
+      albedo = mix(print, paint, vPaint);
+    } else {
+      albedo = lin(texture2D(uPrint, vUV).rgb);
+      vec4 m = texture2D(uMask, vUV);
+      foil = m.r;
+      // Raised foil: the blurred mask is a height map, and its slope tilts the normal.
+      float hl = texture2D(uMask, vUV - vec2(uTexel.x, 0.)).g;
+      float hr = texture2D(uMask, vUV + vec2(uTexel.x, 0.)).g;
+      float hu = texture2D(uMask, vUV - vec2(0., uTexel.y)).g;
+      float hd = texture2D(uMask, vUV + vec2(0., uTexel.y)).g;
+      vec3 du = uAxisU * (uSide > .5 ? -1. : 1.);
+      vec3 dv = -uAxisV;
+      // Mostly on the foil itself; the stock around it only dips a little.
+      N = normalize(N - (du * (hr - hl) + dv * (hd - hu)) * (.12 + .38 * foil));
+      // Card stock: a fine, faint grain in both colour and surface.
+      vec2 g = vUV * vec2(85., 55.) * 7.;
+      float n1 = noise(g), n2 = noise(g * 2.3 + 17.);
+      albedo *= .985 + .03 * n1;
+      N = normalize(N + (du * (n1 - .5) + dv * (n2 - .5)) * .012 * (1. - foil));
+    }
+
+    vec3 K = normalize(vec3(-.5, .66, .56));
+    float ndv = max(dot(N, V), 0.);
+    vec3 R = reflect(-V, N);
+    vec3 light = vec3(.4 + .06 * N.y) + max(dot(N, K), 0.) * 1.02 * vec3(1., .97, .92);
+    float fres = pow(1. - ndv, 5.);
+
+    // Printed stock under a satin coat.
+    float rough = uRough;
+    float Fp = .05 + .95 * fres * (1. - rough * .8);
+    vec3 paper = albedo * light * (1. - Fp) + studio(R, rough) * Fp;
+
+    // Foil is a metal: it mirrors the studio, tinted by its own colour, with only a little of its
+    // pigment showing in diffuse light.
+    vec3 F0 = uFoil;
+    vec3 Ff = F0 + (1. - F0) * fres;
+    vec3 metal = studio(R, .2) * Ff + albedo * light * .12;
+
+    vec3 col = mix(paper, metal, foil);
+    gl_FragColor = vec4(pow(shoulder(col), vec3(1. / 2.2)), 1.);
+  }`;
+
+  type Mesh = { pos: number[]; nrm: number[]; uv: number[]; paint: number[]; idx: number[] };
+
+  // A rounded rectangle traced anticlockwise, pulled in by `inset`. Each point carries its outward normal.
+  const outline = (inset: number) => {
+    const pts: [number, number, number, number][] = [];
+    const cx = W / 2 - RADIUS;
+    const cy = H / 2 - RADIUS;
+    const corners: [number, number][] = [
+      [cx, cy],
+      [-cx, cy],
+      [-cx, -cy],
+      [cx, -cy],
+    ];
+    corners.forEach(([x, y], q) => {
+      for (let i = 0; i <= CORNER_STEPS; i++) {
+        const a = ((q + i / CORNER_STEPS) * Math.PI) / 2;
+        const nx = Math.cos(a);
+        const ny = Math.sin(a);
+        pts.push([x + nx * (RADIUS - inset), y + ny * (RADIUS - inset), nx, ny]);
+      }
+    });
+    return pts;
+  };
+
+  const buildCard = () => {
+    const front: Mesh = { pos: [], nrm: [], uv: [], paint: [], idx: [] };
+    const back: Mesh = { pos: [], nrm: [], uv: [], paint: [], idx: [] };
+    const edge: Mesh = { pos: [], nrm: [], uv: [], paint: [], idx: [] };
+
+    // Faces: a fan from the centre, inside where the edge starts to round over.
+    const face = (m: Mesh, z: number, nz: number) => {
+      const ring = outline(BEVEL);
+      const u = (x: number) => (nz > 0 ? 0.5 + x / W : 0.5 - x / W);
+      m.pos.push(0, 0, z);
+      m.nrm.push(0, 0, nz);
+      m.uv.push(0.5, 0.5);
+      m.paint.push(0);
+      for (const [x, y] of ring) {
+        m.pos.push(x, y, z);
+        m.nrm.push(0, 0, nz);
+        m.uv.push(u(x), 0.5 - y / H);
+        m.paint.push(0);
+      }
+      for (let i = 0; i < ring.length; i++) {
+        const a = 1 + i;
+        const b = 1 + ((i + 1) % ring.length);
+        if (nz > 0) m.idx.push(0, a, b);
+        else m.idx.push(0, b, a);
+      }
+    };
+    face(front, T / 2, 1);
+    face(back, -T / 2, -1);
+
+    // The edge: rings that round over from the front, run down the side, and round under to the back.
+    const profile: [number, number, number][] = [];
+    for (let k = 0; k <= BEVEL_STEPS; k++) {
+      const phi = ((k / BEVEL_STEPS) * Math.PI) / 2;
+      profile.push([BEVEL * (1 - Math.sin(phi)), T / 2 - BEVEL + BEVEL * Math.cos(phi), phi]);
+    }
+    for (let k = 0; k <= BEVEL_STEPS; k++) {
+      const phi = Math.PI / 2 + ((k / BEVEL_STEPS) * Math.PI) / 2;
+      profile.push([BEVEL * (1 - Math.sin(phi)), -(T / 2 - BEVEL) + BEVEL * Math.cos(phi), phi]);
+    }
+    const count = outline(0).length;
+    for (const [inset, z, phi] of profile) {
+      // Paint covers the side and stops where it rounds over onto either face.
+      const paint = Math.min(Math.max((Math.sin(phi) - 0.82) / 0.14, 0), 1);
+      for (const [x, y, nx, ny] of outline(inset)) {
+        edge.pos.push(x, y, z);
+        edge.nrm.push(nx * Math.sin(phi), ny * Math.sin(phi), Math.cos(phi));
+        edge.uv.push(z > 0 ? 0.5 + x / W : 0.5 - x / W, 0.5 - y / H);
+        edge.paint.push(paint);
+      }
+    }
+    for (let k = 0; k < profile.length - 1; k++) {
+      for (let j = 0; j < count; j++) {
+        const a = k * count + j;
+        const b = k * count + ((j + 1) % count);
+        const c = a + count;
+        const d = b + count;
+        edge.idx.push(a, c, b, b, c, d);
+      }
+    }
+    return { front, back, edge };
+  };
+
+  // Column-major matrices.
+  const multiply = (a: Float32Array, b: Float32Array) => {
+    const o = new Float32Array(16);
+    for (let c = 0; c < 4; c++)
+      for (let r = 0; r < 4; r++) {
+        let s = 0;
+        for (let k = 0; k < 4; k++) s += a[k * 4 + r]! * b[c * 4 + k]!;
+        o[c * 4 + r] = s;
+      }
+    return o;
+  };
+  const rotation = (pitch: number, yaw: number) => {
+    const cx = Math.cos(pitch), sx = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const rx = new Float32Array([1, 0, 0, 0, 0, cx, sx, 0, 0, -sx, cx, 0, 0, 0, 0, 1]);
+    const ry = new Float32Array([cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, 0, 0, 1]);
+    return multiply(rx, ry);
+  };
+
+  if (stage && turn) {
+    const html = stage.querySelector<HTMLElement>('.card')!;
+    const canvas = stage.querySelector<HTMLCanvasElement>('.card-gl')!;
+    const shadow = stage.querySelector<HTMLElement>('.card-shadow')!;
+    const front = html.querySelector<HTMLElement>('.card-front')!;
+    const back = html.querySelector<HTMLElement>('.card-back')!;
+    const time = html.querySelector<HTMLElement>('.card-time')!;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const data = stage.dataset;
+
+    // The card shows the same London time as the clock in the corner.
+    const clock = document.querySelector('.clock-time');
+    const zone = document.querySelector('.clock-zone');
+    const timeText = () => `${clock?.textContent ?? ''} ${zone?.textContent ?? ''}`.trim();
+
+    // Angles in degrees, speeds in degrees a second.
+    let yaw = 0;
+    let pitch = 0;
+    let vyaw = 0;
+    let vpitch = 0;
+    let tiltX = 0;
+    let tiltY = 0;
+    let wantX = 0;
+    let wantY = 0;
+    let settleOn: number | null = null;
+    let drag: { x: number; y: number; t: number; moved: number; mouse: boolean } | null = null;
+    let frame = 0;
+    let last = 0;
+    let showingBack = false;
+    let draw: (() => void) | null = null;
+    let hit: (x: number, y: number) => boolean = () => true;
+
+    // Only the face that's showing is read out.
+    const faceUp = () => {
+      const turned = Math.abs(Math.round(yaw / 180)) % 2 === 1;
+      if (turned === showingBack) return;
+      showingBack = turned;
+      const [hidden, shown] = turned ? [front, back] : [back, front];
+      hidden.setAttribute('aria-hidden', 'true');
+      shown.removeAttribute('aria-hidden');
+    };
+
+    const render = () => {
+      const ry = yaw + tiltY;
+      const rx = pitch + tiltX;
+      if (draw) draw();
+      else html.style.transform = `rotateX(${(-rx).toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+      const side = Math.abs(Math.cos((ry * Math.PI) / 180));
+      shadow.style.transform = `scaleX(${(0.3 + 0.7 * side).toFixed(3)})`;
+      shadow.style.opacity = (0.3 + 0.5 * side).toFixed(2);
+      faceUp();
+    };
+
+    const step = (now: number) => {
+      frame = 0;
+      const dt = Math.min((now - last) / 1000, 1 / 30);
+      last = now;
+      let busy = Boolean(drag);
+      if (!drag) {
+        if (settleOn === null && Math.abs(vyaw) > 120) {
+          // A flick coasts until friction brings it down to a speed the spring can catch.
+          yaw += vyaw * dt;
+          vyaw *= Math.pow(0.965, dt * 60);
+          busy = true;
+        } else {
+          settleOn ??= Math.round(yaw / 180) * 180;
+          vyaw += ((settleOn - yaw) * 120 - vyaw * 14) * dt;
+          yaw += vyaw * dt;
+          if (Math.abs(settleOn - yaw) < 0.05 && Math.abs(vyaw) < 0.5) {
+            yaw = settleOn;
+            vyaw = 0;
+            settleOn = null;
+          } else busy = true;
+        }
+        vpitch += (-pitch * 90 - vpitch * 14) * dt;
+        pitch += vpitch * dt;
+        if (Math.abs(pitch) + Math.abs(vpitch) > 0.05) busy = true;
+      }
+      tiltX += (wantX - tiltX) * Math.min(dt * 8, 1);
+      tiltY += (wantY - tiltY) * Math.min(dt * 8, 1);
+      if (Math.abs(wantX - tiltX) + Math.abs(wantY - tiltY) > 0.01) busy = true;
+      render();
+      if (busy) frame = requestAnimationFrame(step);
+    };
+
+    const wake = () => {
+      if (frame) return;
+      last = performance.now();
+      frame = requestAnimationFrame(step);
+    };
+
+    const flip = () => {
+      if (calm.matches) {
+        yaw = Math.round(yaw / 180) * 180 + 180;
+        render();
+        return;
+      }
+      settleOn = Math.round(yaw / 180) * 180 + 180;
+      wake();
+    };
+
+    turn.addEventListener('click', flip);
+
+    stage.addEventListener('pointermove', (e) => {
+      if (calm.matches) return;
+      const r = html.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width;
+      const py = (e.clientY - r.top) / r.height;
+      if (drag) {
+        const now = performance.now();
+        const dt = Math.max((now - drag.t) / 1000, 0.008);
+        const dx = e.clientX - drag.x;
+        const dy = e.clientY - drag.y;
+        drag.moved += Math.hypot(dx, dy);
+        yaw += dx * 0.45;
+        vyaw = (dx * 0.45) / dt;
+        // Touch only spins sideways, so the page still scrolls under a vertical swipe.
+        if (drag.mouse) {
+          pitch = Math.max(-45, Math.min(45, pitch + dy * 0.3));
+          vpitch = (dy * 0.3) / dt;
+        }
+        drag.x = e.clientX;
+        drag.y = e.clientY;
+        drag.t = now;
+      } else if (e.pointerType === 'mouse') {
+        // Lean a little towards the pointer while it's near. Seen from behind, the lean flips.
+        wantY = Math.max(-1, Math.min(1, px * 2 - 1)) * (showingBack ? -12 : 12);
+        wantX = Math.max(-1, Math.min(1, py * 2 - 1)) * 10;
+        stage.toggleAttribute('data-over', hit(e.clientX, e.clientY));
+      }
+      wake();
+    });
+
+    stage.addEventListener('pointerleave', () => {
+      wantX = wantY = 0;
+      stage.removeAttribute('data-over');
+      wake();
+    });
+
+    stage.addEventListener('pointerdown', (e) => {
+      if (calm.matches || e.button !== 0 || !hit(e.clientX, e.clientY)) return;
+      try {
+        stage.setPointerCapture(e.pointerId);
+      } catch {}
+      drag = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, mouse: e.pointerType === 'mouse' };
+      settleOn = null;
+      vyaw = vpitch = 0;
+      wantX = wantY = 0;
+      stage.dataset.drag = '';
+      wake();
+    });
+
+    const release = (e: PointerEvent) => {
+      if (!drag) return;
+      const tapped = drag.moved <= 6;
+      // A drag that has stopped moving before it's let go shouldn't still fling the card.
+      if (performance.now() - drag.t > 80) vyaw = vpitch = 0;
+      drag = null;
+      delete stage.dataset.drag;
+      if (tapped && e.type === 'pointerup') settleOn = Math.round(yaw / 180) * 180 + 180;
+      wake();
+    };
+    stage.addEventListener('pointerup', release);
+    stage.addEventListener('pointercancel', release);
+
+    // WebGL: the real card.
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true });
+    let ready = false;
+    if (gl) {
+      const compile = (type: number, src: string) => {
+        const s = gl.createShader(type)!;
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        return s;
+      };
+      const prog = gl.createProgram()!;
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+      gl.linkProgram(prog);
+      if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        ready = true;
+        setUpGL(gl, prog);
+      }
+    }
+
+    function setUpGL(gl: WebGLRenderingContext, prog: WebGLProgram) {
+      gl.useProgram(prog);
+      const u = (name: string) => gl.getUniformLocation(prog, name);
+      const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+
+      const meshes = buildCard();
+      const parts = (['front', 'back', 'edge'] as const).map((key, side) => {
+        const m = meshes[key];
+        const buffer = (values: number[]) => {
+          const b = gl.createBuffer()!;
+          gl.bindBuffer(gl.ARRAY_BUFFER, b);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(values), gl.STATIC_DRAW);
+          return b;
+        };
+        const ib = gl.createBuffer()!;
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.idx), gl.STATIC_DRAW);
+        return { side, pos: buffer(m.pos), nrm: buffer(m.nrm), uv: buffer(m.uv), paint: buffer(m.paint), ib, count: m.idx.length };
+      });
+      const attrib = (name: string, buf: WebGLBuffer, size: number) => {
+        const loc = gl.getAttribLocation(prog, name);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+      };
+
+      const upload = (tex: WebGLTexture, source: HTMLCanvasElement) => {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      };
+      const prints = [gl.createTexture()!, gl.createTexture()!];
+      const masks = [gl.createTexture()!, gl.createTexture()!];
+      const MASK_W = 1024;
+      const MASK_H = 512;
+
+      // Colours come from the page, so the card follows the sky through the day.
+      const probe = document.createElement('i');
+      probe.style.display = 'none';
+      stage!.appendChild(probe);
+      const pixel = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+      const colour = (name: string) => {
+        probe.style.color = `var(--${name})`;
+        return getComputedStyle(probe).color;
+      };
+      const rgb = (css: string) => {
+        pixel.clearRect(0, 0, 1, 1);
+        pixel.fillStyle = '#000';
+        pixel.fillStyle = css;
+        pixel.fillRect(0, 0, 1, 1);
+        const d = pixel.getImageData(0, 0, 1, 1).data;
+        return [d[0]! / 255, d[1]! / 255, d[2]! / 255];
+      };
+
+      const font = getComputedStyle(document.body).fontFamily;
+      const sheet = (w: number, h: number) => {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const g = c.getContext('2d', { willReadFrequently: true })!;
+        // Draw in card units (twentieths of a millimetre), whatever the texture's size.
+        g.scale(w / PAGE_W, h / PAGE_H);
+        return { c, g };
+      };
+      const type = (g: CanvasRenderingContext2D, size: number, spacing = 0) => {
+        g.font = `500 ${size}px ${font}`;
+        g.letterSpacing = `${spacing * size}px`;
+        g.textBaseline = 'alphabetic';
+      };
+      const PAD = 5.4 * MM;
+      const SMALL = 2.6 * MM;
+      const NAME = 10.4 * MM;
+
+      // Everything foil on each side. The mask's red channel is the foil itself and its green
+      // channel a blurred copy, used as the height of the raised foil.
+      const foilFront = (g: CanvasRenderingContext2D) => {
+        type(g, NAME, -0.05);
+        g.textAlign = 'left';
+        g.fillText(data.name ?? '', PAD - NAME * 0.04, 31.5 * MM);
+      };
+      const foilBack = (g: CanvasRenderingContext2D) => {
+        type(g, 4.2 * MM, -0.03);
+        g.textAlign = 'right';
+        g.fillText(data.initials ?? '', PAGE_W - PAD, PAD + 3.6 * MM);
+      };
+
+      const paintMask = (tex: WebGLTexture, foil: (g: CanvasRenderingContext2D) => void) => {
+        const sharp = sheet(MASK_W, MASK_H);
+        sharp.g.fillStyle = '#fff';
+        foil(sharp.g);
+        const soft = sheet(MASK_W, MASK_H);
+        soft.g.filter = 'blur(1.6px)';
+        soft.g.fillStyle = '#fff';
+        foil(soft.g);
+        const a = sharp.g.getImageData(0, 0, MASK_W, MASK_H);
+        const b = soft.g.getImageData(0, 0, MASK_W, MASK_H).data;
+        for (let i = 0; i < a.data.length; i += 4) {
+          a.data[i] = a.data[i + 3]!;
+          a.data[i + 1] = b[i + 3]!;
+          a.data[i + 2] = 0;
+          a.data[i + 3] = 255;
+        }
+        sharp.g.putImageData(a, 0, 0);
+        upload(tex, sharp.c);
+      };
+
+      const paintFront = (c: Record<string, string>) => {
+        const { c: canvas2d, g } = sheet(2048, 1024);
+        // The site's sky sweep, at 100 degrees, across the face of the card.
+        const a = (100 * Math.PI) / 180;
+        const len = Math.abs(PAGE_W * Math.sin(a)) + Math.abs(PAGE_H * Math.cos(a));
+        const dx = (Math.sin(a) * len) / 2;
+        const dy = (-Math.cos(a) * len) / 2;
+        const sweep = g.createLinearGradient(PAGE_W / 2 - dx, PAGE_H / 2 - dy, PAGE_W / 2 + dx, PAGE_H / 2 + dy);
+        sweep.addColorStop(0, c['sky-3']!);
+        sweep.addColorStop(0.38, c['sky-4']!);
+        sweep.addColorStop(0.74, c['sky-6']!);
+        sweep.addColorStop(1, c['sky-7']!);
+        g.fillStyle = sweep;
+        g.fillRect(0, 0, PAGE_W, PAGE_H);
+        g.fillStyle = c['on-sky']!;
+        type(g, SMALL);
+        g.fillText(data.role ?? '', PAD, PAD + SMALL * 0.8);
+        g.fillText(data.location ?? '', PAD, PAGE_H - PAD);
+        g.textAlign = 'right';
+        g.fillText(timeText(), PAGE_W - PAD, PAD + SMALL * 0.8);
+        g.fillText(data.domain ?? '', PAGE_W - PAD, PAGE_H - PAD);
+        g.fillStyle = c['sky-title']!;
+        foilFront(g);
+        upload(prints[0]!, canvas2d);
+      };
+
+      const paintBack = (c: Record<string, string>) => {
+        const { c: canvas2d, g } = sheet(2048, 1024);
+        g.fillStyle = c.raised!;
+        g.fillRect(0, 0, PAGE_W, PAGE_H);
+        // Open to work, with the accent dot.
+        const top = PAD + SMALL * 0.8;
+        g.fillStyle = c.hot!;
+        g.beginPath();
+        g.arc(PAD + 0.7 * MM, top - SMALL * 0.36, 0.7 * MM, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = c.fg!;
+        type(g, SMALL);
+        g.fillText('Open to work', PAD + 2.6 * MM, top);
+        // The details, from the bottom up.
+        const rows = [...back.querySelectorAll('.card-details div')].map((row) => [row.querySelector('dt')!.textContent!, row.querySelector('dd')!.textContent!]);
+        const lead = 4.5 * MM;
+        rows.forEach(([label, value], i) => {
+          const y = PAGE_H - PAD - (rows.length - 1 - i) * lead;
+          g.fillStyle = c.soft!;
+          g.fillText(label!, PAD, y);
+          g.fillStyle = c.fg!;
+          g.fillText(value!, PAD + 16 * MM, y);
+        });
+        g.fillStyle = c.soft!;
+        foilBack(g);
+        upload(prints[1]!, canvas2d);
+      };
+
+      const NAMES = ['sky-3', 'sky-4', 'sky-6', 'sky-7', 'on-sky', 'sky-title', 'raised', 'fg', 'soft', 'hot'];
+      let colours: Record<string, string> = {};
+      let painted = '';
+      let edge = [0, 0, 0];
+      let foil = [
+        [0, 0, 0],
+        [0, 0, 0],
+      ];
+      let bounce = [0, 0, 0];
+
+      // Repaint only when something printed on the card has changed: the sky, or the minute.
+      const refresh = () => {
+        const next = Object.fromEntries(NAMES.map((n) => [n, colour(n)]));
+        const key = JSON.stringify(next) + timeText();
+        if (key === painted) return false;
+        const skyChanged = JSON.stringify(next) !== JSON.stringify(colours);
+        colours = next;
+        painted = key;
+        paintFront(colours);
+        if (skyChanged) paintBack(colours);
+        edge = rgb(colours.hot!);
+        // Foil takes the colour of the ink it replaces, as a metal: dark ink becomes gunmetal, light ink silver.
+        const metal = (css: string) => rgb(css).map((v) => 0.22 + Math.pow(v, 2.2) * 0.7);
+        foil = [metal(colours['sky-title']!), metal(colours.soft!)];
+        bounce = rgb(colours['sky-4']!).map((v) => v * v);
+        return true;
+      };
+
+      const size = () => {
+        const dpr = Math.min(devicePixelRatio, 2);
+        const w = Math.round(canvas.clientWidth * dpr);
+        const h = Math.round(canvas.clientHeight * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+      };
+
+      const camera = () => {
+        const aspect = canvas.width / canvas.height || 1;
+        const f = 1 / Math.tan(FOV / 2);
+        // Far enough back that the card, flat on, spans 1 / ROOM of the canvas's width.
+        const dist = (ROOM / aspect / 2) * f;
+        const near = dist * 0.5;
+        const far = dist * 2;
+        const proj = new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0]);
+        const view = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -dist, 1]);
+        return { proj, view, dist };
+      };
+
+      let mvp = new Float32Array(16);
+      hit = (x, y) => {
+        const r = canvas.getBoundingClientRect();
+        const corners = [
+          [W / 2, H / 2],
+          [-W / 2, H / 2],
+          [-W / 2, -H / 2],
+          [W / 2, -H / 2],
+        ].map(([cx, cy]) => {
+          const v = [0, 1, 2, 3].map((i) => mvp[i]! * cx! + mvp[4 + i]! * cy! + mvp[12 + i]!);
+          return [r.left + ((v[0]! / v[3]! + 1) / 2) * r.width, r.top + ((1 - v[1]! / v[3]!) / 2) * r.height];
+        });
+        // Inside the card's outline on screen.
+        let sign = 0;
+        for (let i = 0; i < 4; i++) {
+          const [ax, ay] = corners[i]!;
+          const [bx, by] = corners[(i + 1) % 4]!;
+          const cross = (bx! - ax!) * (y - ay!) - (by! - ay!) * (x - ax!);
+          if (Math.abs(cross) < 1) continue;
+          const s = Math.sign(cross);
+          if (sign && s !== sign) return false;
+          sign = s;
+        }
+        return true;
+      };
+
+      gl.enable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+      const texel = [1 / MASK_W, 1 / MASK_H];
+
+      const paint = () => {
+        size();
+        const { proj, view, dist } = camera();
+        const model = rotation(((pitch + tiltX) * Math.PI) / 180, ((yaw + tiltY) * Math.PI) / 180);
+        mvp = multiply(proj, multiply(view, model));
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.uniformMatrix4fv(u('uMVP'), false, mvp);
+        gl.uniformMatrix4fv(u('uModel'), false, model);
+        gl.uniform3f(u('uCam'), 0, 0, dist);
+        gl.uniform3f(u('uAxisU'), model[0]!, model[1]!, model[2]!);
+        gl.uniform3f(u('uAxisV'), model[4]!, model[5]!, model[6]!);
+        gl.uniform3fv(u('uEdge'), edge);
+        gl.uniform3fv(u('uBounce'), bounce);
+        gl.uniform2fv(u('uTexel'), texel);
+        gl.uniform1i(u('uPrint'), 0);
+        gl.uniform1i(u('uMask'), 1);
+        gl.uniform1i(u('uPrintBack'), 2);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, prints[1]!);
+        for (const part of parts) {
+          gl.uniform1f(u('uSide'), part.side);
+          gl.uniform1f(u('uRough'), part.side === 1 ? 0.7 : part.side === 2 ? 0.5 : 0.4);
+          gl.uniform3fv(u('uFoil'), foil[part.side === 1 ? 1 : 0]!);
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, prints[part.side === 1 ? 1 : 0]!);
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, masks[part.side === 1 ? 1 : 0]!);
+          attrib('aPos', part.pos, 3);
+          attrib('aNorm', part.nrm, 3);
+          attrib('aUV', part.uv, 2);
+          attrib('aPaint', part.paint, 1);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, part.ib);
+          gl.drawElements(gl.TRIANGLES, part.count, gl.UNSIGNED_SHORT, 0);
+        }
+      };
+
+      const start = () => {
+        paintMask(masks[0]!, foilFront);
+        paintMask(masks[1]!, foilBack);
+        refresh();
+        draw = paint;
+        stage!.dataset.gl = '';
+        html.style.transform = '';
+        render();
+        // The sky moves on every 15 seconds and the time every minute.
+        setInterval(() => refresh() && render(), 5000);
+        if (clock) new MutationObserver(() => refresh() && render()).observe(clock, { childList: true, characterData: true, subtree: true });
+        new ResizeObserver(() => render()).observe(canvas);
+      };
+      // The texture needs the real font, not its fallback.
+      document.fonts.load(`500 40px ${font}`).then(start, start);
+
+      canvas.addEventListener('webglcontextlost', () => {
+        draw = null;
+        delete stage!.dataset.gl;
+        render();
+      });
+    }
+
+    if (!ready) {
+      const copyTime = () => (time.textContent = timeText());
+      if (clock) new MutationObserver(copyTime).observe(clock, { childList: true, characterData: true, subtree: true });
+      copyTime();
+    }
+
+    // Swing in once, the first time the footer comes into view.
+    if (!calm.matches && 'IntersectionObserver' in window) {
+      yaw = -38;
+      pitch = -24;
+      render();
+      const io = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry?.isIntersecting) return;
+          io.disconnect();
+          vyaw = 60;
+          wake();
+        },
+        { threshold: 0.5 },
+      );
+      io.observe(stage);
+    }
+  }
+</script>
+
+<style>
+  .card-stage {
+    --card: min(440px, 100%);
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    /* Room above for the card to tip into, and below for its shadow. */
+    padding-block: clamp(16px, 2vw, 28px) clamp(36px, 4vw, 48px);
+    perspective: 1400px;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .card-stage[data-over] {
+    cursor: grab;
+  }
+
+  .card-stage[data-drag] {
+    cursor: grabbing;
+  }
+
+  .card-gl {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    z-index: 1;
+    inline-size: calc(var(--card) * 1.34);
+    block-size: calc(var(--card) * 55 / 85 * 1.8);
+    translate: -50% -50%;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  .card-stage[data-gl] .card-gl {
+    visibility: visible;
+  }
+
+  /* With the drawn card in place, the markup stays for screen readers but out of sight. */
+  .card-stage[data-gl] .card {
+    opacity: 0;
+  }
+
+  .card {
+    position: relative;
+    inline-size: var(--card);
+    aspect-ratio: 85 / 55;
+    transform-style: preserve-3d;
+  }
+
+  .card-face {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    padding: 6.4%;
+    border-radius: 3.8% / 5.8%;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  .card-front {
+    background: var(--sky-sweep);
+    color: var(--on-sky);
+  }
+
+  .card-back {
+    transform: rotateY(180deg);
+    background: var(--raised);
+    color: var(--fg);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+
+  .card-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .card-time {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .card-name {
+    color: var(--sky-title);
+    font-size: clamp(2rem, 9vw, 3.25rem);
+    line-height: 0.95;
+    letter-spacing: -0.05em;
+  }
+
+  .card-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-status::before {
+    content: "";
+    inline-size: 7px;
+    block-size: 7px;
+    border-radius: 50%;
+    background: var(--hot);
+  }
+
+  .card-mark {
+    color: var(--soft);
+  }
+
+  .card-details {
+    display: grid;
+    gap: 6px;
+  }
+
+  .card-details div {
+    display: grid;
+    grid-template-columns: 5.5em minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .card-details dt {
+    color: var(--soft);
+  }
+
+  .card-details dd {
+    overflow-wrap: anywhere;
+  }
+
+  .card-shadow {
+    position: absolute;
+    inset-block-end: clamp(6px, 1.4vw, 16px);
+    inline-size: calc(var(--card) * 0.9);
+    block-size: 26px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(0 0 0 / 0.8), transparent);
+    filter: blur(10px);
+    pointer-events: none;
+  }
+
+  .card-turn {
+    position: relative;
+    z-index: 2;
+    display: block;
+    margin-inline: auto;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--soft);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  .card-turn:hover {
+    color: var(--fg);
+    box-shadow: inset 0 0 0 1px var(--underline);
+  }
+</style>

@@ -46,6 +46,8 @@ Text on the sky changes between light and dark at about 06:55 and 18:45, over th
 
 The first page of a visit also compares the device's clock with the `Date` header on a `HEAD` request to the site itself, and corrects for any gap over 30 seconds. If that request fails, the device's clock is used. The tab icon and toolbar colour follow the sky every five minutes, with the icon recoloured from `public/favicon.svg`. `ICON_COLOURS` in `Layout.astro` lists that file's colours in order, so update it if they change. Social banners and the static favicon stay in the 09:00 colours, because crawlers don't run JavaScript and platforms cache the image. The stars and their mouse and scroll parallax live in `src/components/Stars.astro`.
 
+The footer (`src/components/Footer.astro`) holds a business card you can turn over (`src/components/BusinessCard.astro`). It's drawn in WebGL as a real object: printed faces repainted from the page's colours whenever the sky or the minute changes, a raised foil name, and an edge painted in `--hot`. The markup underneath is what screen readers read, and it shows as a flat card where WebGL isn't available.
+
 ## GitHub data
 
 Builds read `src/data/github-snapshot.json`, or fetch fresh data when `GITHUB_TOKEN` is set. To refresh the committed snapshot:

@@ -1490,25 +1490,6 @@ html:has(.gallery-modal[open]) {
   transform: translate(0.08em, -0.08em) rotate(8deg);
 }
 
-.foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 24px;
-  padding: 20px var(--gutter) 72px;
-  font-size: 14px;
-  color: var(--soft);
-}
-
-.foot ul {
-  display: flex;
-  gap: 16px;
-}
-
-.foot a:hover {
-  color: var(--fg);
-}
-
 .contact-big {
   display: inline-block;
   font-size: clamp(1.5rem, 6.4vw, 7rem);
