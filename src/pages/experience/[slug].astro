@@ -41,16 +41,7 @@ const schema = [
   {schema}
 >
   <section class="section">
-    <div>
-      <p class="statement" style="font-size:clamp(1.5rem,2.8vw,2.75rem);max-inline-size:32ch">{client.tagline}</p>
-      {
-        client.images.length > 0 && (
-          <div style="margin-block-start:32px">
-            <Gallery title={client.name} images={client.images} />
-          </div>
-        )
-      }
-    </div>
+    {client.images.length > 0 && <Gallery title={client.name} images={client.images} />}
     <dl class="meta rail">
       <dt>Sector</dt>
       <dd>{client.sector}</dd>
@@ -61,12 +52,12 @@ const schema = [
       <dt>Live</dt>
       <dd><a href={referralUrl(client.url)}>{client.domain}</a></dd>
     </dl>
-    <div style="margin-block-start:48px">
-      <h2 class="eyebrow">The site</h2>
+    <div class="flow">
+      <h2 class="subheading">The site</h2>
       <div class="prose">
         {client.about.map((paragraph) => <p>{paragraph}</p>)}
       </div>
-      <h2 class="eyebrow" style="margin-block-start:48px">My work</h2>
+      <h2 class="subheading">My work</h2>
       <div class="prose">
         <p>I built custom Gutenberg blocks for this site in PHP and Tailwind CSS, covering both frontend and backend development, with each block pulling its content from Advanced Custom Fields.</p>
         <p>{client.summary}</p>
@@ -74,7 +65,7 @@ const schema = [
       {
         client.caseStudy && (
           <>
-            <h2 class="eyebrow" style="margin-block-start:48px">Case study: {client.caseStudy.title}</h2>
+            <h2 class="subheading">Case study: {client.caseStudy.title}</h2>
             <div class="prose">
               {client.caseStudy.body.map((paragraph) => <p>{paragraph}</p>)}
             </div>

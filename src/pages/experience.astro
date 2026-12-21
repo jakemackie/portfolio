@@ -5,7 +5,8 @@ import Layout from '../layouts/Layout.astro';
 
 const { experience, clients } = await getPortfolio();
 const lead = experience.find((job) => job.kind === 'engineering')!;
-const others = experience.filter((job) => job.kind !== 'engineering');
+const placements = experience.filter((job) => job.kind === 'placement');
+const earlier = experience.filter((job) => job.kind === 'earlier');
 ---
 
 <Layout
@@ -15,9 +16,10 @@ const others = experience.filter((job) => job.kind !== 'engineering');
   blurb="Two years on a WordPress team, plus placements and shop-floor work."
 >
   <section class="section">
-    <div>
-      <h2 class="big-row-title"><a class="title-link" href={lead.url}>{lead.company}<Icon name="arrow-up-right" /></a></h2>
-      <p style="margin-block-start:8px;color:var(--soft)">{lead.role}</p>
+    <div class="lead flow">
+      <h2 class="title"><a class="title-link" href={lead.url}>{lead.company}<Icon name="arrow-up-right" /></a></h2>
+      <p class="lead-role">{lead.role}</p>
+      <p class="lede">{lead.summary}</p>
     </div>
     <dl class="meta rail">
       <dt>Dates</dt>
@@ -27,42 +29,55 @@ const others = experience.filter((job) => job.kind !== 'engineering');
       <dt>Team</dt>
       <dd>{lead.context}</dd>
     </dl>
-    <div style="margin-block-start:24px">
-      <p class="statement" style="font-size:clamp(1.5rem,2.8vw,2.75rem);max-inline-size:32ch">{lead.summary}</p>
-      <ul class="lines body-text" style="margin-block-start:32px">
+    <div class="flow">
+      <ul class="lines body-text">
         {lead.highlights.map((point) => <li>{point}</li>)}
       </ul>
-      <p style="margin-block-start:16px;font-size:14px;color:var(--soft)">{lead.stack.join(', ')}</p>
+      <p class="stack-line">{lead.stack.join(', ')}</p>
     </div>
   </section>
 
   <section class="section">
-    <h2 class="eyebrow">Selected clients, 3 of 25+</h2>
-    <div class="big-rows">
+    <h2 class="section-title">Selected clients, 3 of 25+</h2>
+    <div class="rows">
       {
         clients.map((client) => (
-          <a class="big-row" href={`/experience/${client.slug}`}>
-            <h3 class="big-row-title sm">{client.name}</h3>
-            <span class="big-row-meta">{client.sector}</span>
-            <span class="big-row-tag">{client.summary}</span>
+          <a class="row" href={`/experience/${client.slug}`}>
+            <h3 class="row-title">{client.name}</h3>
+            <span class="row-meta">{client.sector}</span>
+            <span class="row-tag">{client.summary}</span>
+            <Icon name="arrow-right" size={28} class="row-arrow" />
           </a>
         ))
       }
     </div>
   </section>
 
-  <section class="section">
-    <h2 class="eyebrow">Earlier</h2>
-    <div class="big-rows">
-      {
-        others.map((job) => (
-          <div class="big-row">
-            <h3 class="big-row-title sm">{job.company}</h3>
-            <span class="big-row-meta">{formatRange(job.start, job.end)}</span>
-            <span class="big-row-tag">{job.role}. {job.summary}</span>
-          </div>
-        ))
-      }
+  <section class="section" id="earlier">
+    <h2 class="section-title">Earlier</h2>
+    <div class="flow">
+      <div class="rows">
+        {
+          placements.map((job) => (
+            <div class="row">
+              <h3 class="row-title">{job.company}</h3>
+              <span class="row-meta">{formatRange(job.start, job.end)}</span>
+              <span class="row-tag">{job.role}. {job.summary}</span>
+            </div>
+          ))
+        }
+      </div>
+      <ul class="entries">
+        {
+          earlier.map((job) => (
+            <li class="entry">
+              <h3 class="entry-title">{job.company}</h3>
+              <span class="entry-meta">{formatRange(job.start, job.end)}</span>
+              <p class="entry-text"><strong>{job.role}.</strong> {job.summary}</p>
+            </li>
+          ))
+        }
+      </ul>
     </div>
   </section>
 </Layout>

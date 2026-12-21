@@ -62,7 +62,7 @@ const year = new Date().getFullYear();
     /* The card's drawing surface is wider than the card, for its glow. On a phone that runs past the
        screen, and a page wider than the screen pushes the fixed menu pill off its edge. */
     overflow-x: clip;
-    font-size: 14px;
+    font-size: var(--text-meta);
     color: var(--soft);
   }
 
@@ -98,7 +98,7 @@ const year = new Date().getFullYear();
     max-inline-size: 22ch;
     margin-block-end: clamp(24px, 3vw, 40px);
     color: var(--fg);
-    font-size: clamp(1.5rem, 2.6vw, 2.5rem);
+    font-size: var(--text-lede);
     font-weight: 500;
     line-height: 1.05;
     letter-spacing: -0.035em;
@@ -117,7 +117,7 @@ const year = new Date().getFullYear();
     padding-block: 14px;
     border-block-start: 1px solid var(--line);
     color: var(--fg);
-    font-size: clamp(1rem, 1.3vw, 1.125rem);
+    font-size: var(--text-body);
     font-weight: 500;
     transition: color 0.15s ease;
   }
@@ -129,7 +129,7 @@ const year = new Date().getFullYear();
   .foot-links small {
     margin-inline-start: 6px;
     color: var(--soft);
-    font-size: 0.875em;
+    font-size: var(--text-meta);
   }
 
   .foot-links a:hover {

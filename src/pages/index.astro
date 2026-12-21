@@ -2,6 +2,7 @@
 import { Image } from 'astro:assets';
 import { getEntry } from 'astro:content';
 import Icon from '../components/Icon.astro';
+import ProjectList from '../components/ProjectList.astro';
 import Stars from '../components/Stars.astro';
 import { formatRange, formatStat, getPortfolio } from '../lib/content';
 import Layout from '../layouts/Layout.astro';
@@ -12,7 +13,7 @@ const [first, ...last] = profile.name.split(' ');
 const credential = (await getEntry('credentials', 'level-4-software-developer'))?.data;
 ---
 
-<Layout>
+<Layout bareFoot>
   <Fragment slot="band">
     <div class="band-side">
       <p>{profile.intro} {profile.availability}</p>
@@ -24,25 +25,20 @@ const credential = (await getEntry('credentials', 'level-4-software-developer'))
   </Fragment>
 
   <section class="section">
-    <h2 class="eyebrow">Selected projects</h2>
-    <div class="big-rows">
-      {
-        projects.map((project) => (
-          <a class="big-row reveal" href={`/projects/${project.slug}`}>
-            <h3 class="big-row-title">{project.title}</h3>
-            <span class="big-row-meta">{project.platform}, {project.year}</span>
-          </a>
-        ))
-      }
+    <h2 class="section-title">Selected projects</h2>
+    <ProjectList {projects} reveal />
+  </section>
+
+  <section class="section">
+    <h2 class="section-title">About</h2>
+    <div class="flow">
+      <p class="statement reveal">{profile.summary}</p>
+      <p><a class="link" href="/about">More about me</a></p>
     </div>
   </section>
 
   <section class="section">
-    <p class="statement reveal">{profile.summary}</p>
-    <p style="margin-block-start:24px"><a class="link" href="/about">More about me</a></p>
-  </section>
-
-  <section class="section">
+    <h2 class="section-title">In numbers</h2>
     <ul class="stats">
       {
         highlights.map((highlight) => (
@@ -57,13 +53,14 @@ const credential = (await getEntry('credentials', 'level-4-software-developer'))
   </section>
 
   <section class="section">
-    <h2 class="eyebrow">Experience</h2>
-    <div class="big-rows">
+    <h2 class="section-title">Experience</h2>
+    <div class="rows">
       {
         roles.map((job) => (
-          <a class="big-row reveal" href="/experience">
-            <h3 class="big-row-title sm">{job.company}</h3>
-            <span class="big-row-meta">{job.role}<br />{formatRange(job.start, job.end)}</span>
+          <a class="row reveal" href={job.kind === 'engineering' ? '/experience' : '/experience#earlier'}>
+            <h3 class="row-title">{job.company}</h3>
+            <span class="row-meta">{job.role}<br />{formatRange(job.start, job.end)}</span>
+            <Icon name="arrow-right" size={28} class="row-arrow" />
           </a>
         ))
       }
@@ -73,14 +70,15 @@ const credential = (await getEntry('credentials', 'level-4-software-developer'))
   {
     credential && (
       <section class="section">
-        <h2 class="eyebrow">Education</h2>
-        <a class="home-credential" href="/education">
-          <Image src={credential.badge} alt="" width={96} height={96} />
-          <div>
-            <strong>{credential.title}, {credential.grade}</strong>
-            <span>{credential.issuer}. How I got there, and how to verify it</span>
-          </div>
-        </a>
+        <h2 class="section-title">Education</h2>
+        <div class="rows">
+          <a class="row reveal" href="/education">
+            <Image class="row-thumb" src={credential.badge} alt="" width={96} height={96} />
+            <h3 class="row-title">{credential.title}, {credential.grade}</h3>
+            <span class="row-tag">{credential.issuer}. How I got there, and how to verify it</span>
+            <Icon name="arrow-right" size={28} class="row-arrow" />
+          </a>
+        </div>
       </section>
     )
   }

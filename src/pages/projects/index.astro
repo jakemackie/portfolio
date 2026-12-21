@@ -1,4 +1,5 @@
 ---
+import ProjectList from '../../components/ProjectList.astro';
 import { getPortfolio } from '../../lib/content';
 import Layout from '../../layouts/Layout.astro';
 
@@ -12,17 +13,6 @@ const { projects } = await getPortfolio();
   blurb="Things I have built on my own, from bots to desktop tools."
 >
   <section class="section">
-    <div class="big-rows">
-      {
-        projects.map((project) => (
-          <a class="big-row" href={`/projects/${project.slug}`}>
-            <h2 class="big-row-title">{project.title}</h2>
-            <span class="big-row-meta">{project.platform}, {project.year}</span>
-            <span class="big-row-tag">{project.tagline}</span>
-          </a>
-        ))
-      }
-    </div>
+    <ProjectList {projects} level={2} />
   </section>
-
 </Layout>

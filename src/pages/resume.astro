@@ -1,9 +1,11 @@
 ---
+import { Image } from 'astro:assets';
 import Icon from '../components/Icon.astro';
-import { formatStat, getPortfolio } from '../lib/content';
+import { getPortfolio } from '../lib/content';
 import Layout from '../layouts/Layout.astro';
+import firstPage from '../assets/resume/cv-page-1.png';
 
-const { profile, highlights } = await getPortfolio();
+const { profile } = await getPortfolio();
 const file = '/jake-mackie-cv.pdf';
 ---
 
@@ -13,25 +15,21 @@ const file = '/jake-mackie-cv.pdf';
   heading="Resume"
   blurb="My CV as a PDF, to read in your browser or download."
 >
-  <section class="section">
-    <p class="statement">{profile.summary}</p>
-    <div class="pill-row" style="display:flex;flex-wrap:wrap;gap:12px;margin-block-start:8px">
-      <a class="pill on-dark" href={file} download={`${profile.name} - CV.pdf`}>Download PDF <Icon name="arrow-down" /></a>
-      <a class="pill on-dark" href={file} target="_blank" rel="noopener">Open in browser <Icon name="arrow-up-right" /></a>
+  <section class="section page-end">
+    <div class="flow">
+      <div class="pill-row">
+        <a class="pill on-dark" href={file} download={`${profile.name} - CV.pdf`}>Download PDF <Icon name="arrow-down" /></a>
+        <a class="pill on-dark" href={file} target="_blank" rel="noopener">Open in browser <Icon name="arrow-up-right" /></a>
+      </div>
+      <!-- A picture rather than an embedded PDF, because most phones won't show a PDF inside a page. -->
+      <a class="cv-page" href={file} target="_blank" rel="noopener">
+        <Image
+          src={firstPage}
+          alt="Page one of my CV, with my profile, highlights and technical skills. Opens the full PDF."
+          widths={[600, 900, 1200]}
+          sizes="(min-width: 860px) 640px, 92vw"
+        />
+      </a>
     </div>
-  </section>
-
-  <section class="section" style="padding-block-end:clamp(32px,6vw,72px)">
-    <ul class="stats">
-      {
-        highlights.map((highlight) => (
-          <li class="reveal">
-            <p class="stat-value">{formatStat(highlight)}</p>
-            <p class="stat-label">{highlight.label}</p>
-            <p class="stat-detail">{highlight.detail}</p>
-          </li>
-        ))
-      }
-    </ul>
   </section>
 </Layout>
