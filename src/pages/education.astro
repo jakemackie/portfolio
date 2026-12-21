@@ -20,8 +20,8 @@ const { education } = await getPortfolio();
 >
   <section class="section credential">
     <Image class="badge rail" src={credential.badge} alt={credential.badgeAlt} width={320} height={320} />
-    <div>
-      <p class="eyebrow" style="margin-block-end:12px">Apprenticeship, {credential.awarded.getUTCFullYear()}</p>
+    <div class="flow">
+      <p class="eyebrow">Apprenticeship, {credential.awarded.getUTCFullYear()}</p>
       <h2 class="statement">{credential.title}, with a {credential.grade}</h2>
       <p class="credential-note">{credential.statement}</p>
       <div class="pill-row">
@@ -53,26 +53,26 @@ const { education } = await getPortfolio();
   </section>
 
   <section class="section">
-    <h2 class="eyebrow">The two years behind it</h2>
+    <h2 class="section-title">The two years behind it</h2>
     <div class="prose"><Content /></div>
   </section>
 
   <section class="section">
-    <h2 class="eyebrow">Full history</h2>
-    <div class="big-rows">
+    <h2 class="section-title">Full history</h2>
+    <ul class="entries">
       {
         education.map((school) => (
-          <div class="big-row">
-            <h3 class="big-row-title sm">{school.institution}</h3>
-            <span class="big-row-meta">{school.from} – {school.to}</span>
-            <ul class="big-row-tag">
+          <li class="entry">
+            <h3 class="entry-title">{school.institution}</h3>
+            <span class="entry-meta">{school.from} – {school.to}</span>
+            <ul class="entry-text">
               {school.awards.map((award) => (
-                <li>{award.title}{award.grade && `: ${award.grade}`}{award.note && `. ${award.note}`}</li>
+                <li><strong>{award.title}{award.grade && `: ${award.grade}`}</strong>{award.note && `. ${award.note}`}</li>
               ))}
             </ul>
-          </div>
+          </li>
         ))
       }
-    </div>
+    </ul>
   </section>
 </Layout>

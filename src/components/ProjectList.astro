@@ -1,0 +1,32 @@
+---
+import { Image } from 'astro:assets';
+import type { getPortfolio } from '../lib/content';
+
+interface Props {
+  projects: Awaited<ReturnType<typeof getPortfolio>>['projects'];
+  /** The heading level of each title, under whatever heads the list. */
+  level?: 2 | 3;
+  /** Fade each card in as it scrolls into view. */
+  reveal?: boolean;
+}
+
+const { projects, level = 3, reveal } = Astro.props;
+const Title = `h${level}` as const;
+---
+
+<div class="projects">
+  {
+    projects.map((project) => (
+      <a class:list={['project', { reveal }]} href={`/projects/${project.slug}`}>
+        <div>
+          <Title class="project-title">{project.title}</Title>
+          <p class="project-meta">{project.platform}, {project.year}</p>
+          <p class="project-tag">{project.tagline}</p>
+        </div>
+        {project.images[0] && (
+          <Image class="project-thumb" src={project.images[0].src} alt="" widths={[400, 800]} sizes="(min-width: 860px) 400px, 92vw" />
+        )}
+      </a>
+    ))
+  }
+</div>

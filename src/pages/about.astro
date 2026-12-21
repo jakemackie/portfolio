@@ -15,35 +15,31 @@ const schema = [{ '@type': 'ProfilePage', url: new URL('/about', Astro.site).hre
   {schema}
 >
   <section class="section">
-    <p class="statement">{profile.intro}</p>
-  </section>
-
-  <section class="section">
-    <h2 class="eyebrow">Profile</h2>
+    <h2 class="section-title">Profile</h2>
     <div class="body-text">
       {profile.about.map((paragraph) => <p set:html={paragraph} />)}
     </div>
   </section>
 
   <section class="section">
-    <h2 class="eyebrow">Skills</h2>
-    <ul class="lines">
+    <h2 class="section-title">Skills</h2>
+    <dl class="skills">
       {
         skills.map((group) => (
-          <li>
-            <strong style="font-weight:500">{group.label}</strong>
-            <p style="color:var(--soft)">{group.items.join(', ')}</p>
-          </li>
+          <div>
+            <dt>{group.label}</dt>
+            <dd>{group.items.join(', ')}</dd>
+          </div>
         ))
       }
-    </ul>
+    </dl>
   </section>
 
   <section class="section">
-    <h2 class="eyebrow">Education</h2>
-    <div>
-      <p class="statement" style="font-size:clamp(1.5rem,2.8vw,2.75rem);max-inline-size:28ch">Level 4 Software Developer apprenticeship, with a Distinction.</p>
-      <p style="margin-block-start:16px"><a class="link" href="/education">Read about my education</a></p>
+    <h2 class="section-title">Education</h2>
+    <div class="flow">
+      <p class="lede">Level 4 Software Developer apprenticeship, with a Distinction.</p>
+      <p><a class="link" href="/education">Read about my education</a></p>
     </div>
   </section>
 </Layout>

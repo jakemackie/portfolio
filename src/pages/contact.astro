@@ -16,7 +16,7 @@ const schema = [{ '@type': 'ContactPage', url: new URL('/contact', Astro.site).h
   bareFoot
   {schema}
 >
-  <section class="section" style="padding-block-end:clamp(32px,6vw,72px)">
+  <section class="section page-end">
     <p class="eyebrow">{profile.availability}</p>
     <div class="contact-body">
       <a class="contact-big" href={`mailto:${profile.email}`}>{profile.email}</a>
@@ -27,7 +27,7 @@ const schema = [{ '@type': 'ContactPage', url: new URL('/contact', Astro.site).h
           <Icon name="check" class="copy-done" />
         </button>
       </div>
-      <ul style="display:flex;gap:20px;margin-block-start:32px">
+      <ul class="link-row">
         {profile.links.map((link) => <li><a class="link" href={link.url}>{link.label}</a></li>)}
       </ul>
     </div>

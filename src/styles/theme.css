@@ -163,6 +163,12 @@
   --underline: color-mix(in srgb, var(--fg) 40%, transparent);
   --cream: var(--fg);
   --cream-hover: color-mix(in oklab, var(--fg) 60%, white);
+  /* Colours that stay put through the day: the stars, the clock's sun, and the shade behind raised
+     things and open dialogs. */
+  --star: oklch(0.883 0.034 269.3);
+  --sun: oklch(0.819 0.150 80.8);
+  --shadow: oklch(0 0 0 / 0.6);
+  --backdrop: oklch(0 0 0 / 0.72);
   --sky-sweep: linear-gradient(100deg, var(--sky-3) 0%, var(--sky-4) 38%, var(--sky-6) 74%, var(--sky-7) 100%);
   --sky-fade: linear-gradient(90deg, var(--fade-1) 0%, var(--fade-2) 45%, var(--fade-3) 100%);
   --gutter: clamp(16px, 2.8vw, 40px);
@@ -176,6 +182,24 @@
   --giant-inset: max(var(--optical), calc((100% - var(--content-max)) / 2 - var(--gutter) + var(--optical)));
   /* Where fixed controls end, so labels stuck to the top of the screen stay clear of them. */
   --controls-clear: 88px;
+  /* The type scale. Text takes one of these, so there are few sizes and each says how much it matters.
+     Heading is the step between body text and titles, for section and card headings. The two titles
+     use cqi, so they size against the nearest container (a list or a column) rather than the screen. */
+  --text-meta: 0.875rem;
+  --text-ui: 1rem;
+  --text-body: 1.125rem;
+  --text-heading: clamp(1.375rem, 2vw, 1.75rem);
+  --text-lede: clamp(1.5rem, 2.8vw, 2.75rem);
+  --text-title-sm: clamp(1.75rem, 5.2cqi, 4rem);
+  --text-title: clamp(2.25rem, 9.5cqi, 8rem);
+  /* The space scale, for the gaps between things. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 48px;
+  --space-7: 72px;
   --vt-origin: calc(100% - var(--inset) - 40px) 36px;
   color-scheme: dark;
   animation-name: sky-gradient, sky-words, sky-surfaces, sky-stars;
@@ -679,6 +703,17 @@ ol {
   list-style: none;
 }
 
+/* A stack of things with the same space between each. A child sets --flow-space to take more or less
+   room above it. It sits before the components, so a component's own margin wins. A flow is also a
+   container, so titles inside it size against the column it fills rather than the screen. */
+.flow {
+  container-type: inline-size;
+}
+
+.flow > * + * {
+  margin-block-start: var(--flow-space, var(--space-3));
+}
+
 a {
   color: inherit;
   text-decoration: none;
@@ -701,8 +736,8 @@ img {
   inset-inline-start: 16px;
   z-index: 5;
   padding: 8px 12px;
-  background: #000;
-  color: #fff;
+  background: var(--cream);
+  color: var(--on-heat);
 }
 
 .skip:focus {
@@ -772,7 +807,7 @@ img {
   inline-size: var(--s);
   block-size: var(--s);
   border-radius: 50%;
-  background: #cfd8f0;
+  background: var(--star);
   opacity: var(--low);
   animation: twinkle var(--t) ease-in-out var(--d) infinite alternate;
 }
@@ -808,8 +843,14 @@ img {
   min-block-size: 100svh;
 }
 
+/* Inner pages give the first screen to their content, so their band is only tall enough for its heading. */
 .band.short {
-  min-block-size: 100svh;
+  min-block-size: clamp(420px, 55svh, 640px);
+}
+
+/* A long heading can fill a band that short, so it keeps a clear space below the header and the pills. */
+.band.short .top {
+  margin-block-end: clamp(32px, 5vw, 72px);
 }
 
 .top {
@@ -819,7 +860,7 @@ img {
   justify-content: space-between;
   gap: 8px 24px;
   padding: 20px var(--inset);
-  font-size: 14px;
+  font-size: var(--text-meta);
   font-weight: 500;
 }
 
@@ -847,7 +888,7 @@ img {
   max-inline-size: calc(26rem + 2 * var(--inset));
   margin-block-start: auto;
   padding: 0 var(--inset) clamp(16px, 4vh, 40px);
-  font-size: clamp(1rem, 1.3vw, 1.125rem);
+  font-size: var(--text-body);
   line-height: 1.32;
   font-weight: 500;
   text-wrap: pretty;
@@ -857,18 +898,21 @@ img {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-block-start: 16px;
   padding: 8px 8px 8px 16px;
   background: var(--cream);
   color: var(--on-heat);
   border-radius: 999px;
-  font-size: 14px;
+  font-size: var(--text-meta);
   font-weight: 500;
 }
 
 /* Chrome paints a visited link's own colour wrong when it comes from the sky animation on :root, leaving
    cream text on the cream pill. An inherited colour paints correctly, so link pills sit in a .pill-row. */
 .pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
   color: var(--on-heat);
 }
 
@@ -948,7 +992,7 @@ a.pill {
   animation: word-in 1s cubic-bezier(0.16, 1, 0.3, 1) 0.9s both;
   max-inline-size: calc(28rem + 2 * var(--inset));
   padding: 0 var(--inset) clamp(28px, 6vh, 56px);
-  font-size: clamp(1.0625rem, 1.3vw, 1.25rem);
+  font-size: var(--text-body);
   font-weight: 500;
   line-height: 1.32;
   text-wrap: pretty;
@@ -978,6 +1022,7 @@ a.pill {
 
   /* Spans more rows than any section has, so the rail runs the full height of the section and its label
      can stay in view while the content scrolls past. Rows are gapless, so the spare ones take no room. */
+  .section > .section-title,
   .section > .eyebrow,
   .section > .rail {
     grid-column: rail;
@@ -988,88 +1033,345 @@ a.pill {
   }
 }
 
-/* Stacked, the details sit between what they describe and the rest of it, which brings its own space. */
+/* Stacked, the details sit between what they describe and the rest of it. */
 @media (max-width: 859px) {
   .section > .rail {
-    margin-block-start: 32px;
+    margin-block-start: var(--space-5);
   }
 }
 
+/* What comes after a page's details starts a new part, so it stands clear of what came before. */
+.section > .meta.rail + * {
+  margin-block-start: var(--space-6);
+}
+
+/* The last section before the footer, on pages with no closing band to lead into it. */
+.section.page-end {
+  padding-block-end: clamp(32px, 6vw, 72px);
+}
+
+/* A kicker over a heading. Section labels are .section-title, which outranks it. */
 .eyebrow {
-  margin-block-end: 24px;
-  font-size: 14px;
+  margin-block-end: var(--space-4);
+  font-size: var(--text-meta);
   color: var(--soft);
 }
 
-/* Measured against the column the rows sit in, so their titles scale with it rather than the screen. */
-.big-rows {
-  container-type: inline-size;
-  border-block-end: 1px solid var(--line);
+.flow > .eyebrow {
+  margin-block-end: 0;
 }
 
-.big-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 24px;
-  align-items: end;
-  padding-block: clamp(16px, 2.2vw, 28px);
-  border-block-start: 1px solid var(--line);
-  transition: color 0.15s ease;
+.flow > .eyebrow + * {
+  --flow-space: var(--space-2);
 }
 
-a.big-row:hover {
-  color: var(--hot);
-}
-
-.big-row-title {
-  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-a.big-row:hover .big-row-title {
-  transform: translateX(0.12em);
-}
-
-.big-row-title {
-  font-size: clamp(2.25rem, 9.5cqi, 8rem);
+/* The heading of a section, in the rail from 860px, and the subheadings inside a page's text. Smaller
+   than the titles in the list beside it, but in the full text colour and weight, so it reads as the
+   label that groups them rather than one more item. */
+.section-title,
+.subheading,
+.prose h2 {
+  font-size: var(--text-heading);
   font-weight: 500;
-  line-height: 0.98;
-  letter-spacing: -0.045em;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+  text-wrap: balance;
 }
 
-.big-row-title.sm {
-  font-size: clamp(1.75rem, 5.2cqi, 4rem);
-  letter-spacing: -0.035em;
+.section-title {
+  margin-block-end: var(--space-4);
 }
 
-.big-row-meta {
-  max-inline-size: 22rem;
-  font-size: 14px;
-  color: var(--soft);
-  text-align: end;
+.flow > :is(.lines, .gallery) {
+  --flow-space: var(--space-5);
 }
 
-.big-row-tag {
-  grid-column: 1 / -1;
-  max-inline-size: 44rem;
-  color: var(--soft);
+.flow > .subheading {
+  --flow-space: var(--space-6);
 }
 
-@media (max-width: 640px) {
-  .big-row {
-    grid-template-columns: 1fr;
-  }
-  .big-row-meta {
-    text-align: start;
-  }
+.flow > .subheading + * {
+  --flow-space: var(--space-3);
 }
 
+/* The page's opening line, under a heading or beside a page's details. */
+.lede {
+  max-inline-size: 32ch;
+  font-size: var(--text-lede);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+/* A homepage-sized statement, sized against its column so it holds to three or four lines. */
 .statement {
-  max-inline-size: 26ch;
-  font-size: clamp(1.75rem, 4.8vw, 5rem);
+  max-inline-size: 36ch;
+  font-size: var(--text-title-sm);
   font-weight: 500;
   line-height: 1.04;
   letter-spacing: -0.035em;
   text-wrap: balance;
+}
+
+.flow > :is(.statement, .lede) + * {
+  --flow-space: var(--space-4);
+}
+
+
+/* Title sizes. Each sits in a container, so cqi is the width of the column. */
+.title,
+.row-title,
+.project-title {
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+}
+
+.title {
+  font-size: var(--text-title);
+  letter-spacing: -0.045em;
+}
+
+.lead {
+  container-type: inline-size;
+}
+
+.lead-role {
+  --flow-space: var(--space-2);
+  font-size: var(--text-body);
+  color: var(--soft);
+}
+
+.stack-line {
+  font-size: var(--text-meta);
+  color: var(--soft);
+}
+
+/* Projects: the first screenshot beside the title, so each one shows what it is before it's opened. */
+.projects {
+  container-type: inline-size;
+  border-block-end: 1px solid var(--line);
+}
+
+.project {
+  display: grid;
+  gap: var(--space-3) var(--space-5);
+  padding-block: var(--space-4);
+  border-block-start: 1px solid var(--line);
+}
+
+.project-title {
+  font-size: var(--text-title-sm);
+  transition:
+    color 0.15s ease,
+    transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.project:hover .project-title {
+  color: var(--hot);
+  transform: translateX(0.12em);
+}
+
+.project-meta {
+  margin-block-start: var(--space-2);
+  font-size: var(--text-meta);
+  color: var(--soft);
+}
+
+.project-tag {
+  margin-block-start: var(--space-3);
+  max-inline-size: 36ch;
+  font-size: var(--text-body);
+  color: var(--body);
+}
+
+/* Above the text on a phone, where it introduces the project, and beside it once there's room. */
+.project-thumb {
+  order: -1;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+@container (min-width: 560px) {
+  .project {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+
+  .project-thumb {
+    order: 0;
+  }
+}
+
+/* Rows: a title with its details. Those that link end in an arrow, so they don't look like the ones that
+   don't. Measured against the list, so the titles scale with the column rather than the screen. */
+.rows {
+  container-type: inline-size;
+  border-block-end: 1px solid var(--line);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title meta"
+    "tag tag";
+  gap: var(--space-1) var(--space-4);
+  align-items: end;
+  padding-block: clamp(16px, 2.2vw, 28px);
+  border-block-start: 1px solid var(--line);
+}
+
+a.row {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "title meta arrow"
+    "tag tag tag";
+}
+
+.row-title {
+  grid-area: title;
+  font-size: var(--text-title-sm);
+  transition:
+    color 0.15s ease,
+    transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.row-meta {
+  grid-area: meta;
+  max-inline-size: 22rem;
+  font-size: var(--text-meta);
+  color: var(--soft);
+  text-align: end;
+}
+
+.row-tag {
+  grid-area: tag;
+  max-inline-size: 44rem;
+  color: var(--soft);
+}
+
+.row-arrow {
+  grid-area: arrow;
+  align-self: center;
+  color: var(--soft);
+  transition:
+    color 0.15s ease,
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+a.row:hover :is(.row-title, .row-arrow) {
+  color: var(--hot);
+}
+
+a.row:hover .row-title {
+  transform: translateX(0.12em);
+}
+
+a.row:hover .row-arrow {
+  transform: translateX(4px);
+}
+
+/* A row led by a picture, which spans the title and the line under it. */
+a.row:has(.row-thumb) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "thumb title arrow"
+    "thumb tag arrow";
+  column-gap: var(--space-4);
+  align-items: center;
+}
+
+.row-thumb {
+  grid-area: thumb;
+  inline-size: clamp(64px, 9cqi, 96px);
+}
+
+/* Narrow, the details go under the title, and a link's arrow stays beside it. */
+@container (max-width: 559px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "title"
+      "meta"
+      "tag";
+  }
+
+  a.row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title arrow"
+      "meta meta"
+      "tag tag";
+  }
+
+  .row-meta {
+    text-align: start;
+  }
+}
+
+/* A compact list, for things that matter less than the rows above them: a heading-sized name, the
+   dates, and a line or two under it. */
+.entries {
+  container-type: inline-size;
+  border-block-end: 1px solid var(--line);
+}
+
+/* Straight after rows, a compact list carries on the same list, one weight down. */
+.flow > .rows + .entries {
+  --flow-space: 0;
+}
+
+.rows:has(+ .entries) {
+  border-block-end: 0;
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-4);
+  align-items: baseline;
+  padding-block: var(--space-3);
+  border-block-start: 1px solid var(--line);
+}
+
+.entry-title {
+  font-size: var(--text-heading);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.entry-meta {
+  font-size: var(--text-meta);
+  color: var(--soft);
+  text-align: end;
+}
+
+.entry-text {
+  grid-column: 1 / -1;
+  max-inline-size: 62ch;
+  color: var(--soft);
+}
+
+.entry-text strong {
+  font-weight: 500;
+  color: var(--fg);
+}
+
+@container (max-width: 459px) {
+  .entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .entry-meta {
+    text-align: start;
+  }
 }
 
 /* Two by two until the content column has room for all four in a row (about 200px each beside the
@@ -1078,7 +1380,7 @@ a.big-row:hover .big-row-title {
   container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px 24px;
+  gap: var(--space-5) var(--space-4);
 }
 
 @media (min-width: 1180px) {
@@ -1088,7 +1390,7 @@ a.big-row:hover .big-row-title {
 }
 
 .stat-value {
-  font-size: clamp(2.25rem, 6.4cqi, 5rem);
+  font-size: var(--text-title-sm);
   font-weight: 500;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -1096,14 +1398,14 @@ a.big-row:hover .big-row-title {
 }
 
 .stat-label {
-  margin-block-start: 8px;
+  margin-block-start: var(--space-2);
   font-weight: 500;
 }
 
 .stat-detail {
-  margin-block-start: 4px;
+  margin-block-start: var(--space-1);
   max-inline-size: 28ch;
-  font-size: 14px;
+  font-size: var(--text-meta);
   color: var(--soft);
 }
 
@@ -1133,7 +1435,7 @@ a.big-row:hover .big-row-title {
   border-radius: 8px;
   box-shadow:
     0 0 0 1px var(--line),
-    0 12px 32px #00000099;
+    0 12px 32px var(--shadow);
   transition: translate 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1198,7 +1500,7 @@ html:has(.gallery-modal[open]) {
 }
 
 .gallery-modal::backdrop {
-  background: #000000b8;
+  background: var(--backdrop);
   opacity: 0;
   transition:
     opacity 0.25s ease,
@@ -1261,7 +1563,7 @@ html:has(.gallery-modal[open]) {
 
 .gallery-slide figcaption {
   max-inline-size: 70ch;
-  font-size: 14px;
+  font-size: var(--text-meta);
   color: var(--soft);
   text-align: center;
   text-wrap: balance;
@@ -1277,7 +1579,7 @@ html:has(.gallery-modal[open]) {
 
 .gallery-count {
   min-inline-size: 5ch;
-  font-size: 14px;
+  font-size: var(--text-meta);
   color: var(--soft);
   text-align: center;
 }
@@ -1318,7 +1620,7 @@ html:has(.gallery-modal[open]) {
 
 .body-text {
   max-inline-size: 62ch;
-  font-size: 18px;
+  font-size: var(--text-body);
   line-height: 1.5;
   color: var(--body);
 }
@@ -1329,7 +1631,7 @@ html:has(.gallery-modal[open]) {
 
 .prose {
   max-inline-size: 62ch;
-  font-size: 18px;
+  font-size: var(--text-body);
   line-height: 1.5;
   color: var(--body);
 }
@@ -1340,12 +1642,7 @@ html:has(.gallery-modal[open]) {
 }
 
 .prose h2 {
-  margin-block: 2em 0.5em;
-  font-size: clamp(1.5rem, 2.6vw, 2.25rem);
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-  color: var(--fg);
+  margin-block: var(--space-6) var(--space-3);
 }
 
 .prose h2:first-child {
@@ -1372,14 +1669,57 @@ html:has(.gallery-modal[open]) {
   border-block-start: 1px solid var(--line);
 }
 
-.meta dt {
-  margin-block-start: 16px;
-  font-size: 14px;
+/* Skills: each group's name beside what's in it, held to the same line length as the text above. */
+.skills {
+  container-type: inline-size;
+  max-inline-size: 62ch;
+  font-size: var(--text-body);
+}
+
+.skills > div {
+  display: grid;
+  grid-template-columns: 9em minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  padding-block: 12px;
+  border-block-start: 1px solid var(--line);
+}
+
+.skills dt {
+  font-weight: 500;
+}
+
+.skills dd {
   color: var(--soft);
 }
 
-.meta dt:first-child {
-  margin-block-start: 0;
+@container (max-width: 459px) {
+  .skills > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A page's details, one pair to each div. */
+.meta dt {
+  font-size: var(--text-meta);
+  color: var(--soft);
+}
+
+.meta.rail {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Stacked on a phone, the details take two columns, so they don't push the write-up a screen down.
+   Long values take the whole width. */
+@media (max-width: 859px) {
+  .meta.rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-4);
+  }
+
+  .meta.rail > .wide {
+    grid-column: 1 / -1;
+  }
 }
 
 .meta dd {
@@ -1451,14 +1791,12 @@ html:has(.gallery-modal[open]) {
 }
 
 .credential-note {
-  margin-block-start: 16px;
   max-inline-size: 52ch;
-  font-size: 18px;
+  font-size: var(--text-body);
   color: var(--body);
 }
 
 .pill.on-dark {
-  margin-block-start: 24px;
   padding: 8px 12px 8px 16px;
   transition: background-color 0.15s ease;
 }
@@ -1467,46 +1805,28 @@ html:has(.gallery-modal[open]) {
   background: var(--cream-hover);
 }
 
+/* Two across, or three once there's room, so the details never leave one on a row of its own. */
 .credential-meta {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-  gap: 16px 24px;
-  margin-block-start: 32px;
-  padding-block-start: 24px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin-block-start: var(--space-5);
+  padding-block-start: var(--space-4);
   border-block-start: 1px solid var(--line);
 }
 
-.credential-meta dt {
-  margin-block-start: 0;
+.credential-meta > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
-.home-credential {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 24px;
-  align-items: center;
-  padding-block: 24px;
-  border-block: 1px solid var(--line);
-  transition: color 0.15s ease;
-}
+@container (min-width: 560px) {
+  .credential-meta {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 
-.home-credential:hover {
-  color: var(--hot);
-}
-
-.home-credential strong {
-  display: block;
-  font-size: clamp(1.5rem, 3.2vw, 3rem);
-  font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
-}
-
-.home-credential span {
-  display: block;
-  margin-block-start: 6px;
-  font-size: 14px;
-  color: var(--soft);
+  .credential-meta > :last-child:nth-child(odd) {
+    grid-column: auto;
+  }
 }
 
 /* Closing band */
@@ -1527,7 +1847,7 @@ html:has(.gallery-modal[open]) {
 }
 
 .closing p {
-  font-size: 14px;
+  font-size: var(--text-meta);
   font-weight: 500;
 }
 
@@ -1571,9 +1891,37 @@ html:has(.gallery-modal[open]) {
   color: var(--hot);
 }
 
+/* Resume: a picture of the CV's first page, which opens the PDF. */
+.cv-page {
+  display: block;
+  max-inline-size: 640px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+  transition: translate 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cv-page:hover {
+  translate: 0 -4px;
+}
+
+/* Leading a page, the buttons have nothing above them to keep clear of. */
+.pill-row:first-child {
+  margin-block-start: 0;
+}
+
+/* Links in a line, which wrap on a narrow screen. */
+.link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-block-start: var(--space-5);
+}
+
 /* Needs JavaScript, so it stays hidden without it. The email link above always works. */
 .pill.copy-email {
   display: none;
+  margin-block-start: var(--space-4);
   border: 0;
   font-family: inherit;
   cursor: pointer;
@@ -1642,7 +1990,7 @@ html:has(.gallery-modal[open]) {
   box-shadow: inset 0 0 0 1px var(--line);
   color: var(--cream);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-meta);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   cursor: help;
@@ -1666,7 +2014,7 @@ html:has(.gallery-modal[open]) {
   border-radius: 12px;
   background: var(--cream);
   color: var(--on-heat);
-  font-size: 14px;
+  font-size: var(--text-meta);
   font-weight: 500;
   line-height: 1.32;
   text-align: start;
@@ -1711,7 +2059,7 @@ html:has(.gallery-modal[open]) {
 
 .clock-mood svg {
   display: block;
-  color: #f5b83d;
+  color: var(--sun);
   animation: sun-turn 16s linear infinite;
 }
 
@@ -1821,7 +2169,7 @@ html:has(.gallery-modal[open]) {
   box-shadow: inset 0 0 0 1px var(--line);
   color: var(--cream);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-meta);
   font-weight: 500;
   cursor: pointer;
   transition:
@@ -1985,7 +2333,7 @@ html:has(.gallery-modal[open]) {
 }
 
 .menu-num {
-  font-size: 14px;
+  font-size: var(--text-meta);
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
   opacity: 0.6;
@@ -1997,7 +2345,7 @@ html:has(.gallery-modal[open]) {
   justify-content: space-between;
   gap: 8px 24px;
   padding-block-start: 32px;
-  font-size: 14px;
+  font-size: var(--text-meta);
   font-weight: 500;
   opacity: 0;
   transform: translateY(12px);

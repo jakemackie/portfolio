@@ -1,5 +1,6 @@
 ---
 import Gallery from '../../components/Gallery.astro';
+import Icon from '../../components/Icon.astro';
 import Stars from '../../components/Stars.astro';
 import { clientPaths, getPortfolio, referralUrl } from '../../lib/content';
 import { breadcrumbSchema, personRef } from '../../lib/seo';
@@ -41,32 +42,36 @@ const schema = [
   {schema}
 >
   <section class="section">
-    <div>
-      <p class="statement" style="font-size:clamp(1.5rem,2.8vw,2.75rem);max-inline-size:32ch">{client.tagline}</p>
-      {
-        client.images.length > 0 && (
-          <div style="margin-block-start:32px">
-            <Gallery title={client.name} images={client.images} />
-          </div>
-        )
-      }
+    <div class="flow">
+      {client.images.length > 0 && <Gallery title={client.name} images={client.images} />}
+      <div class="pill-row">
+        <a class="pill on-dark" href={referralUrl(client.url)}>Visit the site <Icon name="arrow-up-right" /></a>
+      </div>
     </div>
     <dl class="meta rail">
-      <dt>Sector</dt>
-      <dd>{client.sector}</dd>
-      <dt>Work</dt>
-      <dd>Frontend and backend, at <a href={agency.url}>{agency.company}</a></dd>
-      <dt>Built with</dt>
-      <dd>{stack.join(', ')}</dd>
-      <dt>Live</dt>
-      <dd><a href={referralUrl(client.url)}>{client.domain}</a></dd>
+      <div>
+        <dt>Sector</dt>
+        <dd>{client.sector}</dd>
+      </div>
+      <div>
+        <dt>Work</dt>
+        <dd>Frontend and backend, at <a href={agency.url}>{agency.company}</a></dd>
+      </div>
+      <div class="wide">
+        <dt>Live</dt>
+        <dd><a href={referralUrl(client.url)}>{client.domain}</a></dd>
+      </div>
+      <div class="wide">
+        <dt>Built with</dt>
+        <dd>{stack.join(', ')}</dd>
+      </div>
     </dl>
-    <div style="margin-block-start:48px">
-      <h2 class="eyebrow">The site</h2>
+    <div class="flow">
+      <h2 class="subheading">The site</h2>
       <div class="prose">
         {client.about.map((paragraph) => <p>{paragraph}</p>)}
       </div>
-      <h2 class="eyebrow" style="margin-block-start:48px">My work</h2>
+      <h2 class="subheading">My work</h2>
       <div class="prose">
         <p>I built custom Gutenberg blocks for this site in PHP and Tailwind CSS, covering both frontend and backend development, with each block pulling its content from Advanced Custom Fields.</p>
         <p>{client.summary}</p>
@@ -74,7 +79,7 @@ const schema = [
       {
         client.caseStudy && (
           <>
-            <h2 class="eyebrow" style="margin-block-start:48px">Case study: {client.caseStudy.title}</h2>
+            <h2 class="subheading">Case study: {client.caseStudy.title}</h2>
             <div class="prose">
               {client.caseStudy.body.map((paragraph) => <p>{paragraph}</p>)}
             </div>
