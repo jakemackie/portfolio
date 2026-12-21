@@ -43,8 +43,18 @@ const schema = [
   blurb={view.tagline}
   {schema}
 >
-  <section class="section two">
-    <dl class="meta">
+  <section class="section">
+    <div>
+      <p class="statement" style="font-size:clamp(1.5rem,2.8vw,2.75rem);max-inline-size:32ch">{view.tagline}</p>
+      {
+        view.images.length > 0 && (
+          <div style="margin-block-start:32px">
+            <Gallery title={view.title} images={view.images} />
+          </div>
+        )
+      }
+    </div>
+    <dl class="meta rail">
       <dt>Type</dt>
       <dd>{view.platform}, {view.year}</dd>
       <dt>Built with</dt>
@@ -68,16 +78,8 @@ const schema = [
         )
       }
     </dl>
-    <div>
-      <p class="statement" style="font-size:clamp(1.5rem,2.8vw,2.75rem);max-inline-size:32ch">{view.tagline}</p>
-      {
-        view.images.length > 0 && (
-          <div style="margin-block-start:32px">
-            <Gallery title={view.title} images={view.images} />
-          </div>
-        )
-      }
-      <div class="prose" style="margin-block-start:48px"><Content /></div>
+    <div style="margin-block-start:48px">
+      <div class="prose"><Content /></div>
       <ul class="lines" style="margin-block-start:32px;max-inline-size:62ch">
         {view.points.map((point) => <li>{point}</li>)}
       </ul>

@@ -19,7 +19,7 @@ const { education } = await getPortfolio();
   blurb="A Level 4 Software Developer apprenticeship, graded Distinction."
 >
   <section class="section credential">
-    <Image class="badge" src={credential.badge} alt={credential.badgeAlt} width={320} height={320} />
+    <Image class="badge rail" src={credential.badge} alt={credential.badgeAlt} width={320} height={320} />
     <div>
       <p class="eyebrow" style="margin-block-end:12px">Apprenticeship, {credential.awarded.getUTCFullYear()}</p>
       <h2 class="statement">{credential.title}, with a {credential.grade}</h2>
@@ -52,7 +52,7 @@ const { education } = await getPortfolio();
     </div>
   </section>
 
-  <section class="section two">
+  <section class="section">
     <h2 class="eyebrow">The two years behind it</h2>
     <div class="prose"><Content /></div>
   </section>
